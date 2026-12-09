@@ -27,6 +27,7 @@ export default [
       ...tsPlugin.configs["eslint-recommended"].overrides[0].rules,
       ...tsPlugin.configs.recommended.rules,
       "@typescript-eslint/no-var-requires": "off",
+      "import/default": "off",
       "import/no-unresolved": ["error", { ignore: ["^vitest/config$", "^@typescript-eslint/parser$"] }]
     }
   },
