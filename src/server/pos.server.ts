@@ -1,4 +1,5 @@
 
+import * as http from "http";
 import * as socketIo from "socket.io";
 import WindowsManager from "../windows.manager";
 import { version } from '../../package.json';
@@ -6,6 +7,7 @@ import PosHandler from "./pos.handler";
 import pos from "../pos";
 
 const PORT = 8090;
+const HOST = "127.0.0.1";
 const cors = {
   origin: (origin, callback) => {
     callback(null, origin);
@@ -18,7 +20,11 @@ export default class PosServer {
   io: socketIo.Server;
   posHandler: PosHandler;
   constructor() {
-    this.io = new socketIo.Server(PORT, { cors, allowEIO3: true });
+    const httpServer = http.createServer();
+
+    this.io = new socketIo.Server(httpServer, { cors, allowEIO3: true });
+
+    httpServer.listen(PORT, HOST);
     this.posHandler = new PosHandler(this.io, pos);
   }
   start(): void {
