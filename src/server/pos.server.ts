@@ -1,5 +1,5 @@
 
-import * as http from "http";
+import * as http from "node:http";
 import * as socketIo from "socket.io";
 import WindowsManager from "../windows.manager";
 import { version } from '../../package.json';

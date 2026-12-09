@@ -1,6 +1,6 @@
 import { app } from "electron";
-import fs from "fs";
-import path from "path";
+import fs from "node:fs";
+import path from "node:path";
 import logger from "../logger/logger";
 import { normalizeOrigins } from "../server/origin.policy";
 
