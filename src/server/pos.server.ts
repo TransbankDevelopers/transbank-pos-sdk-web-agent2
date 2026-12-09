@@ -11,6 +11,7 @@ import { isAllowedHost, isAllowedOrigin } from "./origin.policy";
 
 const PORT = 8090;
 const HOST = "127.0.0.1";
+const MAX_HTTP_BUFFER_SIZE = 16 * 1024;
 const cors = {
   origin: (origin: string | undefined, callback) => {
     callback(null, origin !== undefined && isAllowedOrigin(origin, readAllowedOrigins()));
@@ -44,7 +45,11 @@ export default class PosServer {
   constructor() {
     const httpServer = http.createServer();
 
-    this.io = new socketIo.Server(httpServer, { cors, allowRequest, allowEIO3: true });
+    this.io = new socketIo.Server(httpServer, {
+      cors,
+      allowRequest,
+      maxHttpBufferSize: MAX_HTTP_BUFFER_SIZE
+    });
 
     httpServer.listen(PORT, HOST);
   }
