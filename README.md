@@ -65,6 +65,20 @@ npm install
 npm start
 ```
 
+### Tests
+
+Los tests usan [Vitest](https://vitest.dev/) y están en la carpeta `test`.
+
+```bash copy
+npm test
+```
+
+Para generar el reporte de cobertura en la carpeta `coverage`:
+
+```bash copy
+npm run test:coverage
+```
+
 ### Empaquetar
 
 Para generar un empaquetado de la aplicación se utiliza [Electron Forge](https://www.electronforge.io/), esto generará un ejecutable o instalador dependiendo de la plataforma donde estés trabajando.
