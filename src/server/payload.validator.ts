@@ -55,7 +55,7 @@ function toDigits(value: unknown, maxLength: number): string | null {
   if (typeof value === "number") {
     return Number.isSafeInteger(value) && value >= 0 ? toDigits(String(value), maxLength) : null;
   }
-  if (typeof value === "string" && /^[0-9]+$/.test(value) && value.length <= maxLength) {
+  if (typeof value === "string" && /^\d+$/.test(value) && value.length <= maxLength) {
     return value;
   }
   return null;
