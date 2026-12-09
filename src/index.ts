@@ -1,15 +1,6 @@
 import path from "path";
 import url from "url";
-import {
-  app,
-  BrowserWindow,
-  nativeImage,
-  Tray,
-  Menu,
-  protocol,
-  net,
-  ipcMain
-} from "electron";
+import { app, BrowserWindow, nativeImage, Tray, Menu, protocol, net, ipcMain } from "electron";
 import WindowsManager from "./windows.manager";
 import PosServer from "./server/pos.server";
 import logger from "./logger/logger";
@@ -119,9 +110,7 @@ const createErrorWindow = ({ errorTitle, errorMessage }): void => {
   });
 };
 
-protocol.registerSchemesAsPrivileged([
-  { scheme: "media-loader", privileges: { bypassCSP: true } }
-]);
+protocol.registerSchemesAsPrivileged([{ scheme: "media-loader", privileges: { bypassCSP: true } }]);
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
@@ -148,9 +137,7 @@ app.on("ready", async () => {
   posServer.io.httpServer.on("error", (err: NodeJS.ErrnoException) => {
     const isPortError = err.code === "EADDRINUSE";
     createErrorWindow({
-      errorTitle: isPortError
-        ? "Error iniciando el servidor"
-        : DEFAULT_ERROR_TITLE,
+      errorTitle: isPortError ? "Error iniciando el servidor" : DEFAULT_ERROR_TITLE,
       errorMessage: isPortError
         ? "El puerto 8090 se encuentra en uso, no es posible iniciar el servidor"
         : DEFAULT_ERROR_MESSAGE
@@ -225,12 +212,8 @@ const createTray = (window: BrowserWindow) => {
 };
 
 const createNativeImage = () => {
-  const icon: string =
-    process.platform === "win32" ? "winTrayIcon.png" : "trayIcon.png";
-  const appIcon: string = path.join(
-    __dirname,
-    `/assets/icons/trayIcons/${icon}`
-  );
+  const icon: string = process.platform === "win32" ? "winTrayIcon.png" : "trayIcon.png";
+  const appIcon: string = path.join(__dirname, `/assets/icons/trayIcons/${icon}`);
 
   const image = nativeImage.createFromPath(appIcon);
 

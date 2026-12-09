@@ -22,7 +22,10 @@ vi.mock("../../src/auto-launch/auto.launch", () => ({
 
 import { setAppMenu } from "../../src/menu/main.menu";
 
-const findItem = (items: MenuItemConstructorOptions[], label: string): MenuItemConstructorOptions | undefined => {
+const findItem = (
+  items: MenuItemConstructorOptions[],
+  label: string
+): MenuItemConstructorOptions | undefined => {
   for (const item of items) {
     if (item.label === label) {
       return item;

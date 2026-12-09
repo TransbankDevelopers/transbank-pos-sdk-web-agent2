@@ -161,12 +161,7 @@ export default class PosHandler {
       });
   }
 
-  multicodeSale(
-    amount: number,
-    ticket: string,
-    commerceCode: string,
-    eventName: string
-  ): void {
+  multicodeSale(amount: number, ticket: string, commerceCode: string, eventName: string): void {
     this.pos
       .multicodeSale(amount, ticket, commerceCode, true, (data) => {
         this.socket.emit("multicodeSale_status.response", data);

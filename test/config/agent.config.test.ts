@@ -44,7 +44,10 @@ it("returns an empty list without logging when the file does not exist", () => {
 });
 
 it("returns normalized origins and warns about invalid entries", () => {
-  fs.writeFileSync(configFilePath, JSON.stringify({ allowedOrigins: ["https://Caja.cl/", "nope"] }));
+  fs.writeFileSync(
+    configFilePath,
+    JSON.stringify({ allowedOrigins: ["https://Caja.cl/", "nope"] })
+  );
   expect(readAllowedOrigins()).toEqual(["https://caja.cl"]);
   expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("nope"));
 });
@@ -62,7 +65,7 @@ it("returns an empty list and logs an error when the JSON is invalid", () => {
   expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("no es un JSON válido"));
 });
 
-it.each(["null", "[]", "\"text\"", "{}"])("returns an empty list for %s", (content) => {
+it.each(["null", "[]", '"text"', "{}"])("returns an empty list for %s", (content) => {
   fs.writeFileSync(configFilePath, content);
   expect(readAllowedOrigins()).toEqual([]);
 });
@@ -119,18 +122,21 @@ it("reads the maximum again on every call", () => {
   expect(readMaxConnections()).toBe(5);
 });
 
-it.each([0, -1, 1.5, "2", "text", null, true, [2], {}])("allows one connection and warns when the maximum is %j", (value) => {
-  writeConfig({ maxConnections: value });
-  expect(readMaxConnections()).toBe(1);
-  expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("maxConnections"));
-});
+it.each([0, -1, 1.5, "2", "text", null, true, [2], {}])(
+  "allows one connection and warns when the maximum is %j",
+  (value) => {
+    writeConfig({ maxConnections: value });
+    expect(readMaxConnections()).toBe(1);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("maxConnections"));
+  }
+);
 
 it("allows one connection when the JSON is invalid", () => {
   fs.writeFileSync(configFilePath, "{not json");
   expect(readMaxConnections()).toBe(1);
 });
 
-it.each(["null", "[]", "\"text\""])("allows one connection for %s", (content) => {
+it.each(["null", "[]", '"text"'])("allows one connection for %s", (content) => {
   fs.writeFileSync(configFilePath, content);
   expect(readMaxConnections()).toBe(1);
 });

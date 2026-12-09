@@ -6,7 +6,5 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("msg").textContent = errorMessage;
   });
 
-  document
-    .getElementById("close-btn")
-    .addEventListener("click", () => window.errorAPI.closeApp());
+  document.getElementById("close-btn").addEventListener("click", () => window.errorAPI.closeApp());
 });

@@ -50,9 +50,7 @@ function parseAllowedOrigins(value: unknown): string[] {
   const { origins, invalid } = normalizeOrigins(value);
 
   if (invalid.length > 0) {
-    logger.warn(
-      `Orígenes inválidos ignorados en ${configFilePath}: ${JSON.stringify(invalid)}`
-    );
+    logger.warn(`Orígenes inválidos ignorados en ${configFilePath}: ${JSON.stringify(invalid)}`);
   }
 
   return origins;

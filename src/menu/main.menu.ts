@@ -1,10 +1,7 @@
 import { Menu, shell, app, MenuItemConstructorOptions } from "electron";
 import logger, { logDirectory } from "../logger/logger";
 import { configFilePath, ensureConfigFile } from "../config/agent.config";
-import {
-  isAutoLaunchEnabled,
-  toggleAutoLaunch,
-} from "../auto-launch/auto.launch";
+import { isAutoLaunchEnabled, toggleAutoLaunch } from "../auto-launch/auto.launch";
 
 const isMacOs = process.platform === "darwin";
 const isProd = process.env.NODE_ENV === "production";
@@ -68,7 +65,7 @@ const exitOption: MenuItemConstructorOptions = {
   role: "quit"
 };
 
-const createMenu = async function(): Promise<MenuItemConstructorOptions[]> {
+const createMenu = async function (): Promise<MenuItemConstructorOptions[]> {
   const menu = [];
   const fileSubMenu = [openLogOption, configOption];
 
@@ -93,9 +90,9 @@ const createMenu = async function(): Promise<MenuItemConstructorOptions[]> {
   }
 
   return menu;
-}
+};
 
-const getAutoLaunchOption = async function(): Promise<MenuItemConstructorOptions> {
+const getAutoLaunchOption = async function (): Promise<MenuItemConstructorOptions> {
   const autoLaunchEnabled = await isAutoLaunchEnabled();
 
   return {
@@ -104,7 +101,7 @@ const getAutoLaunchOption = async function(): Promise<MenuItemConstructorOptions
     checked: autoLaunchEnabled,
     click: toggleAutoLaunch
   };
-}
+};
 
 export async function setAppMenu(): Promise<void> {
   const template = await createMenu();

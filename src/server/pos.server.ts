@@ -1,8 +1,7 @@
-
 import * as http from "node:http";
 import * as socketIo from "socket.io";
 import WindowsManager from "../windows.manager";
-import { version } from '../../package.json';
+import { version } from "../../package.json";
 import PosHandler from "./pos.handler";
 import pos from "../pos";
 import logger from "../logger/logger";
@@ -14,7 +13,7 @@ const PORT = 8090;
 const HOST = "127.0.0.1";
 const MAX_HTTP_BUFFER_SIZE = 16 * 1024;
 const INVALID_REQUEST_EVENT = "invalid_request.response";
-const CORS_METHODS = ['GET', 'POST'];
+const CORS_METHODS = ["GET", "POST"];
 
 const configByRequest = new WeakMap<http.IncomingMessage, AgentConfig>();
 
@@ -67,7 +66,11 @@ function allowRequest(
   callback(null, true);
 }
 
-type CommandHandler = (handler: PosHandler, eventName: string, params: Record<string, unknown>) => void;
+type CommandHandler = (
+  handler: PosHandler,
+  eventName: string,
+  params: Record<string, unknown>
+) => void;
 
 const COMMANDS: Record<Command, CommandHandler> = {
   openPort: (h, e, p) => h.openPort(p.port as string, p.baudrate as number | undefined, e),
@@ -174,7 +177,11 @@ export default class PosServer {
 
           if (eventName.valid === false) {
             logger.warn(`Solicitud ${command} rechazada: ${eventName.message}`);
-            socket.emit(INVALID_REQUEST_EVENT, { success: false, message: eventName.message, command });
+            socket.emit(INVALID_REQUEST_EVENT, {
+              success: false,
+              message: eventName.message,
+              command
+            });
 
             return;
           }
@@ -187,7 +194,7 @@ export default class PosServer {
 
             return;
           }
-          
+
           try {
             run(posHandler, eventName.value, params.value);
           } catch (e) {

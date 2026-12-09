@@ -47,10 +47,7 @@ export function normalizeOrigins(entries: unknown): NormalizedOrigins {
   return result;
 }
 
-export function isAllowedOrigin(
-  origin: string | undefined,
-  allowedOrigins: string[]
-): boolean {
+export function isAllowedOrigin(origin: string | undefined, allowedOrigins: string[]): boolean {
   if (origin === undefined) {
     return true;
   }

@@ -11,18 +11,43 @@ type Case = {
 };
 
 const cases: Case[] = [
-  { name: "openPort", sdkMethod: "connect", call: (h) => h.openPort("COM3", 115200, "ev"), sdkArgs: ["COM3", 115200] },
+  {
+    name: "openPort",
+    sdkMethod: "connect",
+    call: (h) => h.openPort("COM3", 115200, "ev"),
+    sdkArgs: ["COM3", 115200]
+  },
   { name: "closePort", sdkMethod: "disconnect", call: (h) => h.closePort("ev"), sdkArgs: [] },
   { name: "listPorts", sdkMethod: "listPorts", call: (h) => h.listPorts("ev"), sdkArgs: [] },
-  { name: "autoConnect", sdkMethod: "autoconnect", call: (h) => h.autoConnect(undefined, "ev"), sdkArgs: [undefined] },
+  {
+    name: "autoConnect",
+    sdkMethod: "autoconnect",
+    call: (h) => h.autoConnect(undefined, "ev"),
+    sdkArgs: [undefined]
+  },
   { name: "poll", sdkMethod: "poll", call: (h) => h.poll("ev"), sdkArgs: [] },
   { name: "loadKeys", sdkMethod: "loadKeys", call: (h) => h.loadKeys("ev"), sdkArgs: [] },
   { name: "closeDay", sdkMethod: "closeDay", call: (h) => h.closeDay("ev"), sdkArgs: [] },
   { name: "getTotals", sdkMethod: "getTotals", call: (h) => h.getTotals("ev"), sdkArgs: [] },
   { name: "getLastSale", sdkMethod: "getLastSale", call: (h) => h.getLastSale("ev"), sdkArgs: [] },
-  { name: "salesDetail", sdkMethod: "salesDetail", call: (h) => h.salesDetail(true, "ev"), sdkArgs: [true] },
-  { name: "refund", sdkMethod: "refund", call: (h) => h.refund("000123", "ev"), sdkArgs: ["000123"] },
-  { name: "changeToNormalMode", sdkMethod: "changeToNormalMode", call: (h) => h.changeToNormalMode("ev"), sdkArgs: [] }
+  {
+    name: "salesDetail",
+    sdkMethod: "salesDetail",
+    call: (h) => h.salesDetail(true, "ev"),
+    sdkArgs: [true]
+  },
+  {
+    name: "refund",
+    sdkMethod: "refund",
+    call: (h) => h.refund("000123", "ev"),
+    sdkArgs: ["000123"]
+  },
+  {
+    name: "changeToNormalMode",
+    sdkMethod: "changeToNormalMode",
+    call: (h) => h.changeToNormalMode("ev"),
+    sdkArgs: []
+  }
 ];
 
 describe("PosHandler", () => {
@@ -92,7 +117,13 @@ describe("PosHandler", () => {
 
     new PosHandler(socket as never, pos).multicodeSale(1500, "T1", "597012345678", "ev");
     await flush();
-    expect(pos.multicodeSale).toHaveBeenCalledWith(1500, "T1", "597012345678", true, expect.any(Function));
+    expect(pos.multicodeSale).toHaveBeenCalledWith(
+      1500,
+      "T1",
+      "597012345678",
+      true,
+      expect.any(Function)
+    );
     expect(socket.emit).toHaveBeenCalledWith("multicodeSale_status.response", { step: 1 });
     expect(socket.emit).toHaveBeenCalledWith("ev", { success: true, response: { approved: true } });
   });

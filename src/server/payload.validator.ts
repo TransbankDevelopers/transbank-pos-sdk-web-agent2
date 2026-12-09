@@ -1,6 +1,4 @@
-export type Validation<T> =
-  | { valid: true; value: T }
-  | { valid: false; message: string };
+export type Validation<T> = { valid: true; value: T } | { valid: false; message: string };
 
 export type Command =
   | "openPort"
@@ -76,9 +74,7 @@ function validateAmount(value: unknown): Validation<number> {
 
 function validateTicket(value: unknown): Validation<string> {
   const ticket =
-    typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-      ? String(value)
-      : value;
+    typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? String(value) : value;
 
   if (
     typeof ticket !== "string" ||
@@ -161,9 +157,7 @@ function validatePort(value: unknown): Validation<string> {
   return success(value);
 }
 
-function combine(
-  fields: Record<string, Validation<unknown>>
-): Validation<Record<string, unknown>> {
+function combine(fields: Record<string, Validation<unknown>>): Validation<Record<string, unknown>> {
   const value: Record<string, unknown> = {};
 
   for (const [name, result] of Object.entries(fields)) {

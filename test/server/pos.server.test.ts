@@ -35,13 +35,21 @@ let server: PosServer;
 
 const connect = (options: Record<string, unknown> = {}, url = URL_127): Promise<Connection> =>
   new Promise((resolve) => {
-    const socket = connectClient(url, { transports: ["websocket"], reconnection: false, forceNew: true, ...options });
+    const socket = connectClient(url, {
+      transports: ["websocket"],
+      reconnection: false,
+      forceNew: true,
+      ...options
+    });
     openSockets.push(socket);
     socket.on("connect", () => resolve({ ok: true, socket }));
     socket.on("connect_error", (error) => resolve({ ok: false, error: error.message }));
   });
 
-const isAccepted = async (options: Record<string, unknown> = {}, url = URL_127): Promise<boolean> => {
+const isAccepted = async (
+  options: Record<string, unknown> = {},
+  url = URL_127
+): Promise<boolean> => {
   const result = await connect(options, url);
 
   return result.ok;
@@ -70,10 +78,14 @@ const nextEvent = (socket: Socket, event: string, timeout = 500): Promise<unknow
 const pollingHandshake = (origin: string): Promise<http.IncomingMessage> =>
   new Promise((resolve, reject) => {
     http
-      .get(`${URL_127}/socket.io/?EIO=4&transport=polling`, { headers: { Origin: origin } }, (res) => {
-        res.resume();
-        resolve(res);
-      })
+      .get(
+        `${URL_127}/socket.io/?EIO=4&transport=polling`,
+        { headers: { Origin: origin } },
+        (res) => {
+          res.resume();
+          resolve(res);
+        }
+      )
       .on("error", reject);
   });
 
@@ -90,12 +102,16 @@ const writeMaxConnections = (maxConnections: unknown): void => {
 };
 
 const warningsContaining = (text: string): number =>
-  logger.warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes(text)).length;
+  logger.warn.mock.calls
+    .map(([message]) => String(message))
+    .filter((message) => message.includes(text)).length;
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 const sentCounts = (): number[] =>
-  mainWindow.webContents.send.mock.calls.filter(([channel]) => channel === "count").map(([, count]) => count);
+  mainWindow.webContents.send.mock.calls
+    .filter(([channel]) => channel === "count")
+    .map(([, count]) => count);
 
 const closeAll = async (): Promise<void> => {
   openSockets.splice(0).forEach((socket) => socket.close());
@@ -113,9 +129,12 @@ beforeAll(async () => {
     getLastSale: vi.fn().mockResolvedValue({ amount: 1500 }),
     autoconnect: vi.fn().mockReturnValue(false),
     sale: vi.fn((amount, ticket) => Promise.resolve({ amount, ticket })),
-    multicodeSale: vi.fn((amount, ticket, commerceCode) => Promise.resolve({ amount, ticket, commerceCode })),
+    multicodeSale: vi.fn((amount, ticket, commerceCode) =>
+      Promise.resolve({ amount, ticket, commerceCode })
+    ),
     refund: vi.fn((operationId) => Promise.resolve({ operationId }))
   });
+
   server = new PosServer();
   server.start();
   await new Promise((resolve) => server.io.httpServer.once("listening", resolve));
@@ -225,7 +244,10 @@ describe("PosServer commands", () => {
     const client = await connected();
     const multicode = nextEvent(client, "multicode.response1");
     client.emit("multicodeSale", { eventName: "multicode.response1", amount: 100, ticket: "T1" });
-    expect(await multicode).toEqual({ success: true, response: { amount: 100, ticket: "T1", commerceCode: "0" } });
+    expect(await multicode).toEqual({
+      success: true,
+      response: { amount: 100, ticket: "T1", commerceCode: "0" }
+    });
   });
 
   it("passes the validated operationId to the SDK", async () => {
