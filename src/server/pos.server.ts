@@ -14,13 +14,29 @@ const PORT = 8090;
 const HOST = "127.0.0.1";
 const MAX_HTTP_BUFFER_SIZE = 16 * 1024;
 const INVALID_REQUEST_EVENT = "invalid_request.response";
+const CORS_METHODS = ['GET', 'POST'];
 
-const cors = {
-  origin: (origin: string | undefined, callback) => {
-    callback(null, origin !== undefined && isAllowedOrigin(origin, readAllowedOrigins()));
-  },
-  methods: ['GET', 'POST']
-};
+const allowedOriginsByRequest = new WeakMap<http.IncomingMessage, string[]>();
+
+function allowedOriginsFor(req: http.IncomingMessage): string[] {
+  let allowedOrigins = allowedOriginsByRequest.get(req);
+  if (allowedOrigins === undefined) {
+    allowedOrigins = readAllowedOrigins();
+    allowedOriginsByRequest.set(req, allowedOrigins);
+  }
+  return allowedOrigins;
+}
+
+function cors(
+  req: http.IncomingMessage,
+  callback: (err: Error | null, options: { origin: boolean; methods: string[] }) => void
+): void {
+  const { origin } = req.headers;
+  callback(null, {
+    origin: origin !== undefined && isAllowedOrigin(origin, allowedOriginsFor(req)),
+    methods: CORS_METHODS
+  });
+}
 
 function allowRequest(
   req: http.IncomingMessage,
@@ -34,7 +50,7 @@ function allowRequest(
     return;
   }
 
-  if (!isAllowedOrigin(origin, readAllowedOrigins())) {
+  if (!isAllowedOrigin(origin, allowedOriginsFor(req))) {
     logger.warn(`Conexión rechazada por Origin no permitido. Origin: ${origin}, Host: ${host}`);
     callback("Origin no permitido", false);
     return;
