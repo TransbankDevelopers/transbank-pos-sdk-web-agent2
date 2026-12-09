@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import http from "node:http";
 import { io as connectClient, Socket } from "socket.io-client";
@@ -8,6 +8,7 @@ const { userDataDir, logger, fakePos, mainWindow } = await vi.hoisted(async () =
   const nodeOs = await import("node:os");
   const nodePath = await import("node:path");
   const { EventEmitter } = await import("node:events");
+
   return {
     userDataDir: nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "pos-server-")) as string,
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -42,20 +43,24 @@ const connect = (options: Record<string, unknown> = {}, url = URL_127): Promise<
 
 const isAccepted = async (options: Record<string, unknown> = {}, url = URL_127): Promise<boolean> => {
   const result = await connect(options, url);
+
   return result.ok;
 };
 
 const connected = async (options: Record<string, unknown> = {}): Promise<Socket> => {
   const result = await connect(options);
+
   if (result.ok === false) {
     throw new Error(result.error);
   }
+
   return result.socket;
 };
 
 const nextEvent = (socket: Socket, event: string, timeout = 500): Promise<unknown> =>
   new Promise((resolve) => {
     const timer = setTimeout(() => resolve("TIMEOUT"), timeout);
+
     socket.once(event, (data) => {
       clearTimeout(timer);
       resolve(data);
@@ -72,14 +77,33 @@ const pollingHandshake = (origin: string): Promise<http.IncomingMessage> =>
       .on("error", reject);
   });
 
+const writeConfig = (config: unknown): void => {
+  fs.writeFileSync(configFile, JSON.stringify(config));
+};
+
 const writeAllowedOrigins = (origins: unknown): void => {
-  fs.writeFileSync(configFile, JSON.stringify({ allowedOrigins: origins }));
+  writeConfig({ allowedOrigins: origins });
+};
+
+const writeMaxConnections = (maxConnections: unknown): void => {
+  writeConfig({ maxConnections });
 };
 
 const warningsContaining = (text: string): number =>
   logger.warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes(text)).length;
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+const sentCounts = (): number[] =>
+  mainWindow.webContents.send.mock.calls.filter(([channel]) => channel === "count").map(([, count]) => count);
+
+const closeAll = async (): Promise<void> => {
+  openSockets.splice(0).forEach((socket) => socket.close());
+
+  while (server.io.of("/").sockets.size > 0) {
+    await wait(10);
+  }
+};
 
 beforeAll(async () => {
   Object.assign(fakePos, {
@@ -108,14 +132,14 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+afterEach(async () => {
+  await closeAll();
+});
+
 describe("PosServer network", () => {
   it("listens only on the loopback interface", () => {
     const address = server.io.httpServer.address();
     expect(address).toMatchObject({ address: "127.0.0.1", port: 8090 });
-  });
-
-  it("limits the number of connections", () => {
-    expect(server.io.httpServer.maxConnections).toBe(50);
   });
 });
 
@@ -173,6 +197,7 @@ describe("PosServer handshake", () => {
 
 describe("PosServer commands", () => {
   it("sends each response only to the requesting client", async () => {
+    writeMaxConnections(2);
     const a = await connected();
     const b = await connected();
     const received = nextEvent(a, "getLastSale.response1");
@@ -248,6 +273,7 @@ describe("PosServer commands", () => {
 
 describe("PosServer port events", () => {
   it("broadcasts port_opened once to every client and updates the window", async () => {
+    writeMaxConnections(2);
     const a = await connected();
     const b = await connected();
     const received = { a: 0, b: 0 };
@@ -274,5 +300,50 @@ describe("PosServer port events", () => {
     client.close();
     await wait(200);
     expect(mainWindow.webContents.send).toHaveBeenCalledWith("count", expect.any(Number));
+  });
+});
+
+describe("PosServer connection limit", () => {
+  it("rejects a second connection by default and logs it", async () => {
+    await connected();
+    const second = await connect();
+    expect(second.ok).toBe(false);
+    expect(warningsContaining("máximo de conexiones")).toBe(1);
+  });
+
+  it("accepts up to the configured maximum", async () => {
+    writeMaxConnections(3);
+    await connected();
+    await connected();
+    await connected();
+    expect(await isAccepted()).toBe(false);
+  });
+
+  it.each([0, -1, 1.5, "3"])("allows one connection when the maximum is %j", async (value) => {
+    writeMaxConnections(value);
+    await connected();
+    expect(await isAccepted()).toBe(false);
+    expect(warningsContaining("maxConnections")).toBeGreaterThan(0);
+  });
+
+  it("allows one connection when the config is not valid JSON", async () => {
+    fs.writeFileSync(configFile, "{not json");
+    await connected();
+    expect(await isAccepted()).toBe(false);
+  });
+
+  it("accepts a new connection after one is closed", async () => {
+    const first = await connected();
+    expect(await isAccepted()).toBe(false);
+    first.close();
+    await wait(200);
+    expect(await isAccepted()).toBe(true);
+  });
+
+  it("counts only accepted connections in the main window", async () => {
+    await connected();
+    await connect();
+    await wait(100);
+    expect(sentCounts()).toEqual([1]);
   });
 });
