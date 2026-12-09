@@ -1,12 +1,11 @@
-
 import * as http from "node:http";
 import * as socketIo from "socket.io";
 import WindowsManager from "../windows.manager";
-import { version } from '../../package.json';
+import { version } from "../../package.json";
 import PosHandler from "./pos.handler";
 import pos from "../pos";
 import logger from "../logger/logger";
-import { readAllowedOrigins } from "../config/agent.config";
+import { AgentConfig, readAgentConfig } from "../config/agent.config";
 import { isAllowedHost, isAllowedOrigin } from "./origin.policy";
 import { Command, validateEventName, validateParams } from "./payload.validator";
 
@@ -14,18 +13,24 @@ const PORT = 8090;
 const HOST = "127.0.0.1";
 const MAX_HTTP_BUFFER_SIZE = 16 * 1024;
 const INVALID_REQUEST_EVENT = "invalid_request.response";
-const MAX_CONNECTIONS = 50;
-const CORS_METHODS = ['GET', 'POST'];
+const MAX_CONNECTIONS_MESSAGE = "Máximo de conexiones alcanzado";
+const CORS_METHODS = ["GET", "POST"];
 
-const allowedOriginsByRequest = new WeakMap<http.IncomingMessage, string[]>();
+const configByRequest = new WeakMap<http.IncomingMessage, AgentConfig>();
+
+function configFor(req: http.IncomingMessage): AgentConfig {
+  let config = configByRequest.get(req);
+
+  if (config === undefined) {
+    config = readAgentConfig();
+    configByRequest.set(req, config);
+  }
+
+  return config;
+}
 
 function allowedOriginsFor(req: http.IncomingMessage): string[] {
-  let allowedOrigins = allowedOriginsByRequest.get(req);
-  if (allowedOrigins === undefined) {
-    allowedOrigins = readAllowedOrigins();
-    allowedOriginsByRequest.set(req, allowedOrigins);
-  }
-  return allowedOrigins;
+  return configFor(req).allowedOrigins;
 }
 
 function cors(
@@ -39,28 +44,29 @@ function cors(
   });
 }
 
-function allowRequest(
-  req: http.IncomingMessage,
-  callback: (err: string | null | undefined, success: boolean) => void
-): void {
+function rejectionReason(req: http.IncomingMessage): string | null {
   const { host, origin } = req.headers;
 
   if (!isAllowedHost(host)) {
     logger.warn(`Conexión rechazada por Host no permitido. Origin: ${origin}, Host: ${host}`);
-    callback("Host no permitido", false);
-    return;
+
+    return "Host no permitido";
   }
 
   if (!isAllowedOrigin(origin, allowedOriginsFor(req))) {
     logger.warn(`Conexión rechazada por Origin no permitido. Origin: ${origin}, Host: ${host}`);
-    callback("Origin no permitido", false);
-    return;
+
+    return "Origin no permitido";
   }
 
-  callback(null, true);
+  return null;
 }
 
-type CommandHandler = (handler: PosHandler, eventName: string, params: Record<string, unknown>) => void;
+type CommandHandler = (
+  handler: PosHandler,
+  eventName: string,
+  params: Record<string, unknown>
+) => void;
 
 const COMMANDS: Record<Command, CommandHandler> = {
   openPort: (h, e, p) => h.openPort(p.port as string, p.baudrate as number | undefined, e),
@@ -83,24 +89,68 @@ const COMMANDS: Record<Command, CommandHandler> = {
 
 export default class PosServer {
   io: socketIo.Server;
+  private activeConnections = 0;
+
   constructor() {
     const httpServer = http.createServer();
-    httpServer.maxConnections = MAX_CONNECTIONS;
 
     this.io = new socketIo.Server(httpServer, {
       cors,
-      allowRequest,
+      allowRequest: (req, callback) => this.allowRequest(req, callback),
       maxHttpBufferSize: MAX_HTTP_BUFFER_SIZE
     });
+    this.io.use((socket, next) => this.limitConnections(socket, next));
 
     httpServer.listen(PORT, HOST);
   }
+
+  private allowRequest(
+    req: http.IncomingMessage,
+    callback: (err: string | null | undefined, success: boolean) => void
+  ): void {
+    const reason = rejectionReason(req) ?? (this.isFull(req) ? MAX_CONNECTIONS_MESSAGE : null);
+
+    callback(reason, reason === null);
+  }
+
+  private isFull(req: http.IncomingMessage): boolean {
+    const { maxConnections } = configFor(req);
+
+    if (this.activeConnections < maxConnections) {
+      return false;
+    }
+
+    const { origin, host } = req.headers;
+    logger.warn(
+      `Conexión rechazada por máximo de conexiones alcanzado (${maxConnections}). Origin: ${origin}, Host: ${host}`
+    );
+
+    return true;
+  }
+
+  private limitConnections(socket: socketIo.Socket, next: (err?: Error) => void): void {
+    if (this.isFull(socket.request)) {
+      next(new Error(MAX_CONNECTIONS_MESSAGE));
+
+      return;
+    }
+
+    this.activeConnections++;
+
+    socket.conn.once("close", () => {
+      this.activeConnections--;
+    });
+
+    next();
+  }
+
   start(): void {
     let clientsCount = 0;
 
     function updateClientCount(count) {
       clientsCount = count;
       const windowsManager = WindowsManager.getMainWindow();
+
       if (windowsManager) {
         windowsManager.webContents.send("count", count);
       }
@@ -108,6 +158,7 @@ export default class PosServer {
 
     function updatePosConnectionStatus(connected: boolean): void {
       const windowsManager = WindowsManager.getMainWindow();
+
       if (windowsManager) {
         windowsManager.webContents.send("pos_status", connected);
       }
@@ -141,7 +192,12 @@ export default class PosServer {
 
           if (eventName.valid === false) {
             logger.warn(`Solicitud ${command} rechazada: ${eventName.message}`);
-            socket.emit(INVALID_REQUEST_EVENT, { success: false, message: eventName.message, command });
+            socket.emit(INVALID_REQUEST_EVENT, {
+              success: false,
+              message: eventName.message,
+              command
+            });
+
             return;
           }
 
@@ -150,9 +206,10 @@ export default class PosServer {
           if (params.valid === false) {
             logger.warn(`Solicitud ${command} rechazada: ${params.message}`);
             socket.emit(eventName.value, { success: false, message: params.message });
+
             return;
           }
-          
+
           try {
             run(posHandler, eventName.value, params.value);
           } catch (e) {

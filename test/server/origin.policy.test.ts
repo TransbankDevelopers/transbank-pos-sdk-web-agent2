@@ -1,10 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import {
-  isAllowedHost,
-  isAllowedOrigin,
-  normalizeOrigins
-} from "../../src/server/origin.policy";
+import { isAllowedHost, isAllowedOrigin, normalizeOrigins } from "../../src/server/origin.policy";
 
 test("host: accepts loopback hosts on 8090", () => {
   assert.equal(isAllowedHost("127.0.0.1:8090"), true);
@@ -13,13 +9,30 @@ test("host: accepts loopback hosts on 8090", () => {
 });
 
 test("host: rejects anything else", () => {
-  for (const h of [undefined, "", "localhost", "127.0.0.1", "evil.com:8090", "192.168.1.10:8090", "localhost:80", "[::1]:8090", "localhost:8090.evil.com"]) {
+  for (const h of [
+    undefined,
+    "",
+    "localhost",
+    "127.0.0.1",
+    "evil.com:8090",
+    "192.168.1.10:8090",
+    "localhost:80",
+    "[::1]:8090",
+    "localhost:8090.evil.com"
+  ]) {
     assert.equal(isAllowedHost(h), false, String(h));
   }
 });
 
 test("normalizeOrigins: normalizes valid entries and reports invalid ones", () => {
-  const r = normalizeOrigins(["https://Caja.Comercio.cl/", "http://localhost:3000/path", "nope", 42, "ftp://x", ""]);
+  const r = normalizeOrigins([
+    "https://Caja.Comercio.cl/",
+    "http://localhost:3000/path",
+    "nope",
+    42,
+    "ftp://x",
+    ""
+  ]);
   assert.deepEqual(r.origins, ["https://caja.comercio.cl", "http://localhost:3000"]);
   assert.deepEqual(r.invalid, ["nope", 42, "ftp://x", ""]);
 });
@@ -29,8 +42,9 @@ test("normalizeOrigins: non-array yields empty list", () => {
   assert.deepEqual(normalizeOrigins("https://a.cl").origins, []);
 });
 
-test("origin: missing origin is accepted", () => {
-  assert.equal(isAllowedOrigin(undefined, []), true);
+test("origin: missing origin is rejected", () => {
+  assert.equal(isAllowedOrigin(undefined, []), false);
+  assert.equal(isAllowedOrigin(undefined, ["https://a.cl"]), false);
 });
 
 test("origin: exact match against allowed list", () => {

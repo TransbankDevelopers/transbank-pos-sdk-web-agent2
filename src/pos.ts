@@ -1,4 +1,4 @@
-import Transbank from 'transbank-pos-sdk';
+import Transbank from "transbank-pos-sdk";
 
 const pos = new Transbank.POSIntegrado();
 pos.setDebug(true);

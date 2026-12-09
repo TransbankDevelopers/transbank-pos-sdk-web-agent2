@@ -5,9 +5,7 @@ interface ElectronAPI {
 }
 
 interface ErrorApi {
-  onError: (
-    callback: ({ errorTitle: string, errorMessage: string }) => void
-  ) => void;
+  onError: (callback: ({ errorTitle: string, errorMessage: string }) => void) => void;
   closeApp: () => void;
 }
 

@@ -19,6 +19,7 @@ export default class PosHandler {
         this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
+
   closePort(eventName: string): void {
     this.pos
       .disconnect()
@@ -161,12 +162,7 @@ export default class PosHandler {
       });
   }
 
-  multicodeSale(
-    amount: number,
-    ticket: string,
-    commerceCode: string,
-    eventName: string
-  ): void {
+  multicodeSale(amount: number, ticket: string, commerceCode: string, eventName: string): void {
     this.pos
       .multicodeSale(amount, ticket, commerceCode, true, (data) => {
         this.socket.emit("multicodeSale_status.response", data);

@@ -7,7 +7,7 @@ export default defineConfig({
     fileParallelism: false,
     coverage: {
       provider: "v8",
-      include: ["src/**/*.ts"],
+      include: ["src/**/*.ts", "eslint-rules/**/*.cjs"],
       reporter: ["text", "lcov"],
       reportsDirectory: "coverage"
     }
