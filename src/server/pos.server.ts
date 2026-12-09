@@ -8,10 +8,13 @@ import pos from "../pos";
 import logger from "../logger/logger";
 import { readAllowedOrigins } from "../config/agent.config";
 import { isAllowedHost, isAllowedOrigin } from "./origin.policy";
+import { Command, validateEventName, validateParams } from "./payload.validator";
 
 const PORT = 8090;
 const HOST = "127.0.0.1";
 const MAX_HTTP_BUFFER_SIZE = 16 * 1024;
+const INVALID_REQUEST_EVENT = "invalid_request.response";
+
 const cors = {
   origin: (origin: string | undefined, callback) => {
     callback(null, origin !== undefined && isAllowedOrigin(origin, readAllowedOrigins()));
@@ -39,6 +42,27 @@ function allowRequest(
 
   callback(null, true);
 }
+
+type CommandHandler = (handler: PosHandler, params: Record<string, unknown>, eventName: string) => void;
+
+const COMMANDS: Record<Command, CommandHandler> = {
+  openPort: (h, p, e) => h.openPort(p.port as string, p.baudrate as number, e),
+  closePort: (h, _p, e) => h.closePort(e),
+  getPortStatus: (h, _p, e) => h.getPortStatus(e),
+  listPorts: (h, _p, e) => h.listPorts(e),
+  autoconnect: (h, p, e) => h.autoConnect(p.baudrate as number, e),
+  poll: (h, _p, e) => h.poll(e),
+  loadKeys: (h, _p, e) => h.loadKeys(e),
+  closeDay: (h, _p, e) => h.closeDay(e),
+  getTotals: (h, _p, e) => h.getTotals(e),
+  getLastSale: (h, _p, e) => h.getLastSale(e),
+  salesDetail: (h, p, e) => h.salesDetail(p.printOnPos as boolean, e),
+  refund: (h, p, e) => h.refund(p.operationId as string, e),
+  changeToNormalMode: (h, _p, e) => h.changeToNormalMode(e),
+  sale: (h, p, e) => h.sale(p.amount as number, p.ticket as string, e),
+  multicodeSale: (h, p, e) =>
+    h.multicodeSale(p.amount as number, p.ticket as string, p.commerceCode as string, e)
+};
 
 export default class PosServer {
   io: socketIo.Server;
@@ -93,68 +117,32 @@ export default class PosServer {
         socket.emit("getVersion.response", version);
       });
 
-      socket.on("openPort", ({ port, baudrate, eventName }) => {
-        posHandler.openPort(port, baudrate, eventName);
-      });
+      for (const [command, run] of Object.entries(COMMANDS)) {
+        socket.on(command, (payload) => {
+          const eventName = validateEventName(payload);
 
-      socket.on("closePort", ({ eventName }) => {
-        posHandler.closePort(eventName);
-      });
+          if (eventName.valid === false) {
+            logger.warn(`Solicitud ${command} rechazada: ${eventName.message}`);
+            socket.emit(INVALID_REQUEST_EVENT, { success: false, message: eventName.message, command });
+            return;
+          }
 
-      socket.on("getPortStatus", ({ eventName }) => {
-        posHandler.getPortStatus(eventName);
-      });
+          const params = validateParams(command as Command, payload);
 
-      socket.on("listPorts", ({ eventName }) => {
-        posHandler.listPorts(eventName);
-      });
-
-      socket.on("autoconnect", ({ baudrate, eventName }) => {
-        posHandler.autoConnect(baudrate, eventName);
-      });
-
-      socket.on("poll", ({ eventName }) => {
-        posHandler.poll(eventName);
-      });
-
-      socket.on("loadKeys", ({ eventName }) => {
-        posHandler.loadKeys(eventName);
-      });
-
-      socket.on("closeDay", ({ eventName }) => {
-        posHandler.closeDay(eventName);
-      });
-
-      socket.on("getTotals", ({ eventName }) => {
-        posHandler.getTotals(eventName);
-      });
-
-      socket.on("getLastSale", ({ eventName }) => {
-        posHandler.getLastSale(eventName);
-      });
-
-      socket.on("salesDetail", ({ printOnPos, eventName }) => {
-        posHandler.salesDetail(printOnPos, eventName);
-      });
-
-      socket.on("refund", ({ operationId, eventName }) => {
-        posHandler.refund(operationId, eventName);
-      });
-
-      socket.on("changeToNormalMode", ({ eventName }) => {
-        posHandler.changeToNormalMode(eventName);
-      });
-
-      socket.on("sale", ({ amount, ticket, eventName }) => {
-        posHandler.sale(amount, ticket, eventName);
-      });
-
-      socket.on(
-        "multicodeSale",
-        ({ amount, ticket, commerceCode = "0", eventName }) => {
-          posHandler.multicodeSale(amount, ticket, commerceCode, eventName);
-        }
-      );
+          if (params.valid === false) {
+            logger.warn(`Solicitud ${command} rechazada: ${params.message}`);
+            socket.emit(eventName.value, { success: false, message: params.message });
+            return;
+          }
+          
+          try {
+            run(posHandler, params.value, eventName.value);
+          } catch (e) {
+            logger.error(`Error procesando ${command}: ${e}`);
+            socket.emit(eventName.value, { success: false, message: String(e) });
+          }
+        });
+      }
     });
   }
 }

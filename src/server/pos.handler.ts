@@ -124,7 +124,7 @@ export default class PosHandler {
       });
   }
 
-  refund(operationId: number, eventName: string): void {
+  refund(operationId: string, eventName: string): void {
     this.pos
       .refund(operationId)
       .then((response) => {
