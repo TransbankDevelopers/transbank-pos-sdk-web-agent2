@@ -1,4 +1,4 @@
-import path from "path";
+import path from "node:path";
 import ForkTsCheckerWebpackPlugin from "fork-ts-checker-webpack-plugin";
 import CopyWebpackPlugin from "copy-webpack-plugin";
 
