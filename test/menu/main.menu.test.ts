@@ -14,6 +14,7 @@ const { electron, logger, config } = vi.hoisted(() => ({
 vi.mock("electron", () => electron);
 vi.mock("../../src/logger/logger", () => ({ default: logger, logDirectory: "/logs" }));
 vi.mock("../../src/config/agent.config", () => config);
+
 vi.mock("../../src/auto-launch/auto.launch", () => ({
   isAutoLaunchEnabled: vi.fn().mockResolvedValue(false),
   toggleAutoLaunch: vi.fn()
@@ -26,13 +27,16 @@ const findItem = (items: MenuItemConstructorOptions[], label: string): MenuItemC
     if (item.label === label) {
       return item;
     }
+
     if (Array.isArray(item.submenu)) {
       const found = findItem(item.submenu, label);
+
       if (found) {
         return found;
       }
     }
   }
+
   return undefined;
 };
 
@@ -49,16 +53,16 @@ describe("main menu", () => {
     vi.clearAllMocks();
   });
 
-  it("adds the allowed origins option to the File menu", async () => {
+  it("adds the configuration option to the File menu", async () => {
     await setAppMenu();
     const template = electron.Menu.setApplicationMenu.mock.calls[0][0];
     const fileMenu = template.find((item) => item.label === "Archivo");
-    expect(fileMenu.submenu.map((item) => item.label)).toContain("Configurar orígenes permitidos");
+    expect(fileMenu.submenu.map((item) => item.label)).toContain("Editar configuración");
   });
 
   it("creates and opens config.json", async () => {
     electron.shell.openPath.mockResolvedValue("");
-    await clickMenuItem("Configurar orígenes permitidos");
+    await clickMenuItem("Editar configuración");
     expect(config.ensureConfigFile).toHaveBeenCalled();
     expect(electron.shell.openPath).toHaveBeenCalledWith("/user/data/config.json");
     expect(logger.error).not.toHaveBeenCalled();
@@ -66,7 +70,7 @@ describe("main menu", () => {
 
   it("logs when the file cannot be opened", async () => {
     electron.shell.openPath.mockResolvedValue("no editor");
-    await clickMenuItem("Configurar orígenes permitidos");
+    await clickMenuItem("Editar configuración");
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("no editor"));
   });
 
@@ -74,7 +78,8 @@ describe("main menu", () => {
     config.ensureConfigFile.mockImplementationOnce(() => {
       throw new Error("denied");
     });
-    await clickMenuItem("Configurar orígenes permitidos");
+
+    await clickMenuItem("Editar configuración");
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("denied"));
     expect(electron.shell.openPath).not.toHaveBeenCalled();
   });

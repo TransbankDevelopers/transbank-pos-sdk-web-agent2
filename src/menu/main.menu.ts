@@ -41,22 +41,25 @@ const openLogOption: MenuItemConstructorOptions = {
   click: openLogFolder
 };
 
-const openAllowedOriginsConfig = async (): Promise<void> => {
+const openConfigFile = async (): Promise<void> => {
   try {
     ensureConfigFile();
   } catch (error) {
     logger.error(`No se pudo crear ${configFilePath}: ${error}`);
+
     return;
   }
+
   const errorMessage = await shell.openPath(configFilePath);
+
   if (errorMessage) {
     logger.error(`No se pudo abrir ${configFilePath}: ${errorMessage}`);
   }
 };
 
-const allowedOriginsOption: MenuItemConstructorOptions = {
-  label: "Configurar orígenes permitidos",
-  click: openAllowedOriginsConfig
+const configOption: MenuItemConstructorOptions = {
+  label: "Editar configuración",
+  click: openConfigFile
 };
 
 const exitOption: MenuItemConstructorOptions = {
@@ -67,7 +70,7 @@ const exitOption: MenuItemConstructorOptions = {
 
 const createMenu = async function(): Promise<MenuItemConstructorOptions[]> {
   const menu = [];
-  const fileSubMenu = [openLogOption, allowedOriginsOption];
+  const fileSubMenu = [openLogOption, configOption];
 
   if (isMacOs) {
     menu.push(macOsMenu);
@@ -94,6 +97,7 @@ const createMenu = async function(): Promise<MenuItemConstructorOptions[]> {
 
 const getAutoLaunchOption = async function(): Promise<MenuItemConstructorOptions> {
   const autoLaunchEnabled = await isAutoLaunchEnabled();
+
   return {
     label: "Arranque en el inicio",
     type: "checkbox",
