@@ -1,0 +1,262 @@
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import fs from "node:fs";
+import http from "node:http";
+import { io as connectClient, Socket } from "socket.io-client";
+
+const { userDataDir, logger, fakePos, mainWindow } = await vi.hoisted(async () => {
+  const nodeFs = await import("node:fs");
+  const nodeOs = await import("node:os");
+  const nodePath = await import("node:path");
+  const { EventEmitter } = await import("node:events");
+  return {
+    userDataDir: nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "pos-server-")) as string,
+    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    fakePos: new EventEmitter(),
+    mainWindow: { webContents: { send: vi.fn() } }
+  };
+});
+
+vi.mock("electron", () => ({ app: { getPath: () => userDataDir } }));
+vi.mock("../../src/logger/logger", () => ({ default: logger }));
+vi.mock("../../src/pos", () => ({ default: fakePos }));
+vi.mock("../../src/windows.manager", () => ({ default: { getMainWindow: () => mainWindow } }));
+
+import PosServer from "../../src/server/pos.server";
+
+const URL_127 = "http://127.0.0.1:8090";
+const configFile = `${userDataDir}/config.json`;
+const ALLOWED_ORIGIN = "https://caja.comercio.cl";
+
+type Connection = { ok: true; socket: Socket } | { ok: false; error: string };
+
+const openSockets: Socket[] = [];
+
+function connect(options: Record<string, unknown> = {}, url = URL_127): Promise<Connection> {
+  return new Promise((resolve) => {
+    const socket = connectClient(url, { transports: ["websocket"], reconnection: false, forceNew: true, ...options });
+    openSockets.push(socket);
+    socket.on("connect", () => resolve({ ok: true, socket }));
+    socket.on("connect_error", (error) => resolve({ ok: false, error: error.message }));
+  });
+}
+
+async function connected(options: Record<string, unknown> = {}): Promise<Socket> {
+  const result = await connect(options);
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  return result.socket;
+}
+
+function nextEvent(socket: Socket, event: string, timeout = 500): Promise<unknown> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve("TIMEOUT"), timeout);
+    socket.once(event, (data) => {
+      clearTimeout(timer);
+      resolve(data);
+    });
+  });
+}
+
+function pollingHandshake(origin: string): Promise<http.IncomingMessage> {
+  return new Promise((resolve, reject) => {
+    http
+      .get(`${URL_127}/socket.io/?EIO=4&transport=polling`, { headers: { Origin: origin } }, (res) => {
+        res.resume();
+        resolve(res);
+      })
+      .on("error", reject);
+  });
+}
+
+function writeAllowedOrigins(origins: unknown): void {
+  fs.writeFileSync(configFile, JSON.stringify({ allowedOrigins: origins }));
+}
+
+describe("PosServer", () => {
+  let server: PosServer;
+
+  beforeAll(async () => {
+    Object.assign(fakePos, {
+      connected: false,
+      getConnectedPort: () => null,
+      listPorts: vi.fn().mockResolvedValue(["COM1"]),
+      getLastSale: vi.fn().mockResolvedValue({ amount: 1500 }),
+      autoconnect: vi.fn().mockReturnValue(false),
+      sale: vi.fn((amount, ticket) => Promise.resolve({ amount, ticket })),
+      multicodeSale: vi.fn((amount, ticket, commerceCode) => Promise.resolve({ amount, ticket, commerceCode })),
+      refund: vi.fn((operationId) => Promise.resolve({ operationId }))
+    });
+    server = new PosServer();
+    server.start();
+    await new Promise((resolve) => server.io.httpServer.once("listening", resolve));
+  });
+
+  afterAll(async () => {
+    openSockets.forEach((socket) => socket.close());
+    await new Promise((resolve) => server.io.close(resolve));
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  });
+
+  beforeEach(() => {
+    fs.rmSync(configFile, { force: true });
+    vi.clearAllMocks();
+  });
+
+  describe("network", () => {
+    it("listens only on the loopback interface", () => {
+      const address = server.io.httpServer.address();
+      expect(address).toMatchObject({ address: "127.0.0.1", port: 8090 });
+    });
+
+    it("limits the number of connections", () => {
+      expect(server.io.httpServer.maxConnections).toBe(50);
+    });
+  });
+
+  describe("handshake", () => {
+    it("accepts a client without Origin", async () => {
+      expect((await connect()).ok).toBe(true);
+    });
+
+    it("accepts the localhost host", async () => {
+      expect((await connect({}, "http://localhost:8090")).ok).toBe(true);
+    });
+
+    it("rejects a foreign Host and logs it", async () => {
+      expect((await connect({ extraHeaders: { Host: "evil.com:8090" } })).ok).toBe(false);
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("Host: evil.com:8090"));
+    });
+
+    it("rejects an Origin that is not allowed and logs it", async () => {
+      expect((await connect({ extraHeaders: { Origin: "https://evil.com" } })).ok).toBe(false);
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("Origin: https://evil.com"));
+    });
+
+    it("accepts an allowed Origin without restarting", async () => {
+      writeAllowedOrigins([`${ALLOWED_ORIGIN}/`]);
+      expect((await connect({ extraHeaders: { Origin: ALLOWED_ORIGIN } })).ok).toBe(true);
+    });
+
+    it("rejects browser origins when the config is invalid", async () => {
+      fs.writeFileSync(configFile, "{not json");
+      expect((await connect({ extraHeaders: { Origin: ALLOWED_ORIGIN } })).ok).toBe(false);
+    });
+
+    it("reads the config once per request", async () => {
+      writeAllowedOrigins([ALLOWED_ORIGIN, "invalid"]);
+      await connect({ extraHeaders: { Origin: ALLOWED_ORIGIN } });
+      expect(logger.warn.mock.calls.filter(([message]) => message.includes("inválidos"))).toHaveLength(1);
+    });
+
+    it("sends CORS headers only to allowed origins", async () => {
+      writeAllowedOrigins([ALLOWED_ORIGIN]);
+      const allowed = await pollingHandshake(ALLOWED_ORIGIN);
+      expect(allowed.headers["access-control-allow-origin"]).toBe(ALLOWED_ORIGIN);
+      expect(allowed.headers["access-control-allow-credentials"]).toBeUndefined();
+
+      const denied = await pollingHandshake("https://evil.com");
+      expect(denied.headers["access-control-allow-origin"]).toBeUndefined();
+    });
+  });
+
+  describe("commands", () => {
+    it("sends each response only to the requesting client", async () => {
+      const a = await connected();
+      const b = await connected();
+      const received = nextEvent(a, "getLastSale.response1");
+      const response = nextEvent(b, "getLastSale.response1");
+      b.emit("getLastSale", { eventName: "getLastSale.response1" });
+      expect(await response).toEqual({ success: true, response: { amount: 1500 } });
+      expect(await received).toBe("TIMEOUT");
+    });
+
+    it("answers getVersion to the requesting client", async () => {
+      const client = await connected();
+      const version = nextEvent(client, "getVersion.response");
+      client.emit("getVersion");
+      expect(typeof (await version)).toBe("string");
+    });
+
+    it("passes validated values to the SDK", async () => {
+      const client = await connected();
+      const sale = nextEvent(client, "sale.response1");
+      client.emit("sale", { eventName: "sale.response1", amount: "1500", ticket: 12 });
+      expect(await sale).toEqual({ success: true, response: { amount: 1500, ticket: "12" } });
+
+      const multicode = nextEvent(client, "multicode.response1");
+      client.emit("multicodeSale", { eventName: "multicode.response1", amount: 100, ticket: "T1" });
+      expect(await multicode).toEqual({ success: true, response: { amount: 100, ticket: "T1", commerceCode: "0" } });
+
+      const refund = nextEvent(client, "refund.response1");
+      client.emit("refund", { eventName: "refund.response1", operationId: 123 });
+      expect(await refund).toEqual({ success: true, response: { operationId: "123" } });
+    });
+
+    it("rejects an invalid payload without calling the SDK", async () => {
+      const client = await connected();
+      const response = nextEvent(client, "sale.response2");
+      client.emit("sale", { eventName: "sale.response2", amount: 100, ticket: "1234567" });
+      expect(await response).toMatchObject({ success: false });
+      expect(fakePos.sale).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a reserved eventName", { eventName: "disconnect" }],
+      ["a malformed eventName", { eventName: "a b" }],
+      ["a non-object payload", null]
+    ])("rejects %s on the invalid request event", async (_label, payload) => {
+      const client = await connected();
+      const response = nextEvent(client, "invalid_request.response");
+      client.emit("poll", payload);
+      expect(await response).toMatchObject({ success: false, command: "poll" });
+    });
+
+    it("catches handler errors and keeps the client connected", async () => {
+      const client = await connected();
+      const response = nextEvent(client, "autoconnect.response1");
+      client.emit("autoconnect", { eventName: "autoconnect.response1" });
+      expect(await response).toMatchObject({ success: false });
+      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("autoconnect"));
+      expect(client.connected).toBe(true);
+    });
+
+    it("drops connections that send messages over 16 KB", async () => {
+      const client = await connected();
+      const disconnected = nextEvent(client, "disconnect", 1000);
+      client.emit("listPorts", { eventName: "x", padding: "x".repeat(20000) });
+      expect(await disconnected).not.toBe("TIMEOUT");
+    });
+  });
+
+  describe("port events", () => {
+    it("broadcasts port_opened once to every client and updates the window", async () => {
+      const a = await connected();
+      const b = await connected();
+      const received = { a: 0, b: 0 };
+      a.on("event.port_opened", () => received.a++);
+      b.on("event.port_opened", () => received.b++);
+      fakePos.emit("port_opened", "COM1");
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(received).toEqual({ a: 1, b: 1 });
+      expect(mainWindow.webContents.send).toHaveBeenCalledWith("pos_status", true);
+    });
+
+    it("broadcasts port_closed and updates the window", async () => {
+      const client = await connected();
+      const closed = nextEvent(client, "event.port_closed");
+      fakePos.emit("port_closed");
+      expect(await closed).not.toBe("TIMEOUT");
+      expect(mainWindow.webContents.send).toHaveBeenCalledWith("pos_status", false);
+    });
+
+    it("updates the client count on connect and disconnect", async () => {
+      const client = await connected();
+      expect(mainWindow.webContents.send).toHaveBeenCalledWith("count", expect.any(Number));
+      vi.clearAllMocks();
+      client.close();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(mainWindow.webContents.send).toHaveBeenCalledWith("count", expect.any(Number));
+    });
+  });
+});
