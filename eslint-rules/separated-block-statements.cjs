@@ -96,6 +96,16 @@ function isOverloadImplementationPair(previous, current) {
   );
 }
 
+function requiresSeparation(previous, current) {
+  if (current.loc.start.line === previous.loc.end.line) return false;
+
+  if (isOverloadImplementationPair(previous, current)) return false;
+
+  return (
+    isMultilineBlock(previous) || isMultilineBlock(current) || current.type === 'ReturnStatement'
+  );
+}
+
 const rule = {
   meta: {
     type: 'layout',
@@ -152,18 +162,6 @@ const rule = {
 
     function getIndentation(line) {
       return sourceCode.lines[line - 1].match(/^\s*/)?.[0] ?? '';
-    }
-
-    function requiresSeparation(previous, current) {
-      if (current.loc.start.line === previous.loc.end.line) return false;
-
-      if (isOverloadImplementationPair(previous, current)) return false;
-
-      return (
-        isMultilineBlock(previous) ||
-        isMultilineBlock(current) ||
-        current.type === 'ReturnStatement'
-      );
     }
 
     function buildCommentFixes(fixer, previous, current, leadingComments) {
