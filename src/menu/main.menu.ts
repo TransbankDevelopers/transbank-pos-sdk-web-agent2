@@ -41,6 +41,19 @@ const openLogOption: MenuItemConstructorOptions = {
   click: openLogFolder
 };
 
+const openAllowedOriginsConfig = async (): Promise<void> => {
+  try {
+    ensureConfigFile();
+  } catch (error) {
+    logger.error(`No se pudo crear ${configFilePath}: ${error}`);
+    return;
+  }
+  const errorMessage = await shell.openPath(configFilePath);
+  if (errorMessage) {
+    logger.error(`No se pudo abrir ${configFilePath}: ${errorMessage}`);
+  }
+};
+
 const allowedOriginsOption: MenuItemConstructorOptions = {
   label: "Configurar orígenes permitidos",
   click: openAllowedOriginsConfig
@@ -97,17 +110,4 @@ export async function setAppMenu(): Promise<void> {
 
 function openLogFolder(): void {
   shell.openPath(logDirectory);
-}
-
-async function openAllowedOriginsConfig(): Promise<void> {
-  try {
-    ensureConfigFile();
-  } catch (error) {
-    logger.error(`No se pudo crear ${configFilePath}: ${error}`);
-    return;
-  }
-  const errorMessage = await shell.openPath(configFilePath);
-  if (errorMessage) {
-    logger.error(`No se pudo abrir ${configFilePath}: ${errorMessage}`);
-  }
 }
