@@ -49,7 +49,7 @@ export function normalizeOrigins(entries: unknown): NormalizedOrigins {
 
 export function isAllowedOrigin(origin: string | undefined, allowedOrigins: string[]): boolean {
   if (origin === undefined) {
-    return true;
+    return false;
   }
 
   const normalized = toOrigin(origin);

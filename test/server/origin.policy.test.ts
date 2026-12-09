@@ -42,8 +42,9 @@ test("normalizeOrigins: non-array yields empty list", () => {
   assert.deepEqual(normalizeOrigins("https://a.cl").origins, []);
 });
 
-test("origin: missing origin is accepted", () => {
-  assert.equal(isAllowedOrigin(undefined, []), true);
+test("origin: missing origin is rejected", () => {
+  assert.equal(isAllowedOrigin(undefined, []), false);
+  assert.equal(isAllowedOrigin(undefined, ["https://a.cl"]), false);
 });
 
 test("origin: exact match against allowed list", () => {

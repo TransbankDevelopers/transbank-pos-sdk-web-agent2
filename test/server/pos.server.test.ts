@@ -39,6 +39,7 @@ const connect = (options: Record<string, unknown> = {}, url = URL_127): Promise<
       transports: ["websocket"],
       reconnection: false,
       forceNew: true,
+      extraHeaders: { Origin: ALLOWED_ORIGIN },
       ...options
     });
     openSockets.push(socket);
@@ -89,8 +90,8 @@ const pollingHandshake = (origin: string): Promise<http.IncomingMessage> =>
       .on("error", reject);
   });
 
-const writeConfig = (config: unknown): void => {
-  fs.writeFileSync(configFile, JSON.stringify(config));
+const writeConfig = (config: Record<string, unknown>): void => {
+  fs.writeFileSync(configFile, JSON.stringify({ allowedOrigins: [ALLOWED_ORIGIN], ...config }));
 };
 
 const writeAllowedOrigins = (origins: unknown): void => {
@@ -147,7 +148,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  fs.rmSync(configFile, { force: true });
+  writeConfig({});
   vi.clearAllMocks();
 });
 
@@ -163,9 +164,15 @@ describe("PosServer network", () => {
 });
 
 describe("PosServer handshake", () => {
-  it("accepts a client without Origin", async () => {
+  it("accepts a client with an allowed Origin", async () => {
     const accepted = await isAccepted();
     expect(accepted).toBe(true);
+  });
+
+  it("rejects a client without Origin and logs it", async () => {
+    const accepted = await isAccepted({ extraHeaders: {} });
+    expect(accepted).toBe(false);
+    expect(warningsContaining("Origin: undefined")).toBe(1);
   });
 
   it("accepts the localhost host", async () => {
@@ -346,12 +353,6 @@ describe("PosServer connection limit", () => {
     await connected();
     expect(await isAccepted()).toBe(false);
     expect(warningsContaining("maxConnections")).toBeGreaterThan(0);
-  });
-
-  it("allows one connection when the config is not valid JSON", async () => {
-    fs.writeFileSync(configFile, "{not json");
-    await connected();
-    expect(await isAccepted()).toBe(false);
   });
 
   it("accepts a new connection after one is closed", async () => {

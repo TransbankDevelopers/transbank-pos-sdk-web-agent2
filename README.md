@@ -10,7 +10,7 @@ Es la parte servidor del SDK, tiene una interfaz que permite operar con el POS I
 
 El agente solo acepta conexiones desde el mismo equipo (`127.0.0.1:8090` o `localhost:8090`). Los clientes remotos no están soportados.
 
-Las conexiones que vienen de un navegador solo se aceptan si su origen está en la lista de orígenes permitidos. Por defecto la lista está vacía y se rechaza toda conexión desde un navegador. Para configurarla:
+Las conexiones solo se aceptan si su origen (`Origin`) está en la lista de orígenes permitidos. Las conexiones sin `Origin`, que no vienen de un navegador, se rechazan. Por defecto la lista está vacía y se rechaza toda conexión. Para configurarla:
 
 1. En el menú **Archivo**, selecciona **Editar configuración**. Se crea (si no existe) y se abre el archivo `config.json`.
 2. Agrega el origen de tu software de caja, con protocolo, dominio y puerto si corresponde:
