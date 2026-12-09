@@ -3,6 +3,7 @@ import globals from "globals";
 import tsParser from "@typescript-eslint/parser";
 import tsPlugin from "@typescript-eslint/eslint-plugin";
 import importPlugin from "eslint-plugin-import";
+import separatedBlockStatements from "./eslint-rules/separated-block-statements.cjs";
 
 export default [
   {
@@ -26,6 +27,19 @@ export default [
       ...tsPlugin.configs.recommended.rules,
       "@typescript-eslint/no-var-requires": "off",
       "import/no-unresolved": ["error", { ignore: ["^vitest/config$", "^@typescript-eslint/parser$"] }]
+    }
+  },
+  {
+    name: "tbk/local-rules",
+    plugins: {
+      local: {
+        rules: {
+          "separated-block-statements": separatedBlockStatements
+        }
+      }
+    },
+    rules: {
+      "local/separated-block-statements": "error"
     }
   }
 ];
