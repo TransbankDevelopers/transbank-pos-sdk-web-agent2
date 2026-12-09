@@ -66,19 +66,19 @@ export default class PosServer {
       }
     }
 
+    pos.on("port_opened", (port) => {
+      this.io.emit("event.port_opened", port);
+      updatePosConnectionStatus(true);
+    });
+
+    pos.on("port_closed", () => {
+      this.io.emit("event.port_closed");
+      updatePosConnectionStatus(false);
+    });
+
     this.io.on("connection", (socket) => {
       updateClientCount(clientsCount + 1);
       const posHandler = new PosHandler(socket, pos);
-
-      pos.on("port_opened", (port) => {
-        this.io.emit("event.port_opened", port);
-        updatePosConnectionStatus(true);
-      });
-
-      pos.on("port_closed", () => {
-        this.io.emit("event.port_closed");
-        updatePosConnectionStatus(false);
-      });
 
       socket.on("disconnect", () => {
         updateClientCount(clientsCount - 1);
