@@ -7,8 +7,10 @@ import {
 
 const ok = (r) => {
   assert.equal(r.valid, true, r.valid ? "" : r.message);
+
   return r.value;
 };
+
 const bad = (r) => {
   assert.equal(r.valid, false);
   assert.equal(typeof r.message, "string");
@@ -59,6 +61,7 @@ test("multicodeSale: commerceCode without value becomes 0", () => {
   for (const commerceCode of [undefined, null, ""]) {
     assert.deepEqual(ok(validateParams("multicodeSale", { amount: 100, ticket: "T1", commerceCode })), { amount: 100, ticket: "T1", commerceCode: "0" });
   }
+
   assert.deepEqual(ok(validateParams("multicodeSale", { amount: 100, ticket: "T1", commerceCode: "597012345678" })), { amount: 100, ticket: "T1", commerceCode: "597012345678" });
   assert.deepEqual(ok(validateParams("multicodeSale", { amount: 100, ticket: "T1", commerceCode: 597012345678 })), { amount: 100, ticket: "T1", commerceCode: "597012345678" });
 });
@@ -90,6 +93,7 @@ test("salesDetail: printOnPos", () => {
   assert.deepEqual(ok(validateParams("salesDetail", { printOnPos: true })), { printOnPos: true });
   assert.deepEqual(ok(validateParams("salesDetail", { printOnPos: "1" })), { printOnPos: true });
   assert.deepEqual(ok(validateParams("salesDetail", { printOnPos: "false" })), { printOnPos: false });
+
   for (const printOnPos of [null, 1, "yes", {}]) {
     bad(validateParams("salesDetail", { printOnPos }));
   }
@@ -98,6 +102,7 @@ test("salesDetail: printOnPos", () => {
 test("openPort: port and optional baudrate", () => {
   assert.deepEqual(ok(validateParams("openPort", { port: "/dev/ttyUSB0" })), { port: "/dev/ttyUSB0", baudrate: undefined });
   assert.deepEqual(ok(validateParams("openPort", { port: "COM3", baudrate: 115200 })), { port: "COM3", baudrate: 115200 });
+
   for (const p of [{}, { port: "" }, { port: 3 }, { port: "x".repeat(257) }, { port: "COM3", baudrate: 0 }, { port: "COM3", baudrate: "9600" }, { port: "COM3", baudrate: 1.5 }]) {
     bad(validateParams("openPort", p));
   }

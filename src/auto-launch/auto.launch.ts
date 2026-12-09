@@ -26,9 +26,11 @@ export async function isAutoLaunchEnabled(): Promise<boolean> {
       })
       .catch((error: Error) => {
         console.log("Error checking auto-launch status:", error);
+
         return false;
       });
   }
+
   return false;
 }
 

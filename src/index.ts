@@ -45,6 +45,7 @@ console.log = (...args) => {
   logger.info([...args]);
 
   const windowsManager = WindowsManager.getMainWindow();
+
   if (windowsManager !== null) {
     windowsManager.webContents.send("log", [...args]);
   }
@@ -75,6 +76,7 @@ const createWindow = (): void => {
   WindowsManager.setMainWindow(mainWindow);
 
   let tray = null;
+
   mainWindow.on("minimize", () => {
     mainWindow.hide();
     tray = createTray(mainWindow);
@@ -108,6 +110,7 @@ const createErrorWindow = ({ errorTitle, errorMessage }): void => {
   });
 
   errorWindow.loadURL(ERROR_WINDOW_WEBPACK_ENTRY);
+
   errorWindow.webContents.once("did-finish-load", () => {
     errorWindow.webContents.send("startup-error", {
       errorTitle,
@@ -132,6 +135,7 @@ app.on("ready", async () => {
     const filePath = request.url.slice("media-loader://".length);
     const fullPath = path.join(__dirname, filePath);
     const urlPath = url.pathToFileURL(fullPath).toString();
+
     return net.fetch(urlPath);
   });
 
@@ -140,6 +144,7 @@ app.on("ready", async () => {
 
   const posServer = new PosServer();
   posServer.start();
+
   posServer.io.httpServer.on("error", (err: NodeJS.ErrnoException) => {
     const isPortError = err.code === "EADDRINUSE";
     createErrorWindow({
@@ -151,6 +156,7 @@ app.on("ready", async () => {
         : DEFAULT_ERROR_MESSAGE
     });
   });
+
   posServer.io.httpServer.on("listening", () => {
     createWindow();
   });
@@ -176,6 +182,7 @@ app.on("activate", () => {
 
 function getAssetPath(icon = ""): string {
   const iconPath = path.join(__dirname, `/assets/icons/${icon}`);
+
   return iconPath;
 }
 
@@ -192,6 +199,7 @@ function getAppIcon(): string {
 
 const createTray = (window: BrowserWindow) => {
   const tray = new Tray(createNativeImage());
+
   const contextMenu = Menu.buildFromTemplate([
     {
       label: "Mostrar",
@@ -212,6 +220,7 @@ const createTray = (window: BrowserWindow) => {
   });
 
   tray.setContextMenu(contextMenu);
+
   return tray;
 };
 

@@ -62,9 +62,11 @@ describe("PosHandler", () => {
     const pos = {
       sale: vi.fn((_amount, _ticket, _status, onStatus) => {
         onStatus({ step: 1 });
+
         return Promise.resolve({ approved: true });
       })
     };
+
     new PosHandler(socket as never, pos).sale(1500, "T1", "ev");
     await flush();
     expect(pos.sale).toHaveBeenCalledWith(1500, "T1", true, expect.any(Function));
@@ -83,9 +85,11 @@ describe("PosHandler", () => {
     const pos = {
       multicodeSale: vi.fn((_amount, _ticket, _commerceCode, _status, onStatus) => {
         onStatus({ step: 1 });
+
         return Promise.resolve({ approved: true });
       })
     };
+
     new PosHandler(socket as never, pos).multicodeSale(1500, "T1", "597012345678", "ev");
     await flush();
     expect(pos.multicodeSale).toHaveBeenCalledWith(1500, "T1", "597012345678", true, expect.any(Function));
