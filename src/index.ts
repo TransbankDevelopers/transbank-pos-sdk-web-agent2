@@ -8,7 +8,7 @@ import {
   Menu,
   protocol,
   net,
-  ipcMain,
+  ipcMain
 } from "electron";
 import WindowsManager from "./windows.manager";
 import PosServer from "./server/pos.server";
@@ -63,8 +63,8 @@ const createWindow = (): void => {
     resizable: false,
     show: false,
     webPreferences: {
-      preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
-    },
+      preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY
+    }
   });
 
   // and load the index.html of the app.
@@ -103,21 +103,21 @@ const createErrorWindow = ({ errorTitle, errorMessage }): void => {
     webPreferences: {
       preload: ERROR_WINDOW_PRELOAD_WEBPACK_ENTRY,
       contextIsolation: true,
-      nodeIntegration: false,
-    },
+      nodeIntegration: false
+    }
   });
 
   errorWindow.loadURL(ERROR_WINDOW_WEBPACK_ENTRY);
   errorWindow.webContents.once("did-finish-load", () => {
     errorWindow.webContents.send("startup-error", {
       errorTitle,
-      errorMessage,
+      errorMessage
     });
   });
 };
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: "media-loader", privileges: { bypassCSP: true } },
+  { scheme: "media-loader", privileges: { bypassCSP: true } }
 ]);
 
 // This method will be called when Electron has finished
@@ -148,7 +148,7 @@ app.on("ready", async () => {
         : DEFAULT_ERROR_TITLE,
       errorMessage: isPortError
         ? "El puerto 8090 se encuentra en uso, no es posible iniciar el servidor"
-        : DEFAULT_ERROR_MESSAGE,
+        : DEFAULT_ERROR_MESSAGE
     });
   });
   posServer.io.httpServer.on("listening", () => {
@@ -197,14 +197,14 @@ const createTray = (window: BrowserWindow) => {
       label: "Mostrar",
       click: function () {
         window.show();
-      },
+      }
     },
     {
       label: "Salir",
       click: function () {
         app.quit();
-      },
-    },
+      }
+    }
   ]);
 
   tray.on("double-click", function () {

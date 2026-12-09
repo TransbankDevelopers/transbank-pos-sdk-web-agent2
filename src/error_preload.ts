@@ -4,5 +4,5 @@ import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("errorAPI", {
   onError: (cb) => ipcRenderer.on("startup-error", (_, payload) => cb(payload)),
-  closeApp: () => ipcRenderer.send("close-app"),
+  closeApp: () => ipcRenderer.send("close-app")
 });
