@@ -3,6 +3,7 @@ import globals from "globals";
 import tsParser from "@typescript-eslint/parser";
 import tsPlugin from "@typescript-eslint/eslint-plugin";
 import importPlugin from "eslint-plugin-import";
+import prettierRecommended from "eslint-plugin-prettier/recommended";
 import separatedBlockStatements from "./eslint-rules/separated-block-statements.cjs";
 
 export default [
@@ -29,6 +30,7 @@ export default [
       "import/no-unresolved": ["error", { ignore: ["^vitest/config$", "^@typescript-eslint/parser$"] }]
     }
   },
+  prettierRecommended,
   {
     name: "tbk/local-rules",
     plugins: {
