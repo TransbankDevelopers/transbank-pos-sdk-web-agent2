@@ -14,6 +14,7 @@ const PORT = 8090;
 const HOST = "127.0.0.1";
 const MAX_HTTP_BUFFER_SIZE = 16 * 1024;
 const INVALID_REQUEST_EVENT = "invalid_request.response";
+const MAX_CONNECTIONS = 50;
 const CORS_METHODS = ['GET', 'POST'];
 
 const allowedOriginsByRequest = new WeakMap<http.IncomingMessage, string[]>();
@@ -84,6 +85,7 @@ export default class PosServer {
   io: socketIo.Server;
   constructor() {
     const httpServer = http.createServer();
+    httpServer.maxConnections = MAX_CONNECTIONS;
 
     this.io = new socketIo.Server(httpServer, {
       cors,
