@@ -1,25 +1,99 @@
 
+import * as http from "node:http";
 import * as socketIo from "socket.io";
 import WindowsManager from "../windows.manager";
 import { version } from '../../package.json';
 import PosHandler from "./pos.handler";
 import pos from "../pos";
+import logger from "../logger/logger";
+import { readAllowedOrigins } from "../config/agent.config";
+import { isAllowedHost, isAllowedOrigin } from "./origin.policy";
+import { Command, validateEventName, validateParams } from "./payload.validator";
 
 const PORT = 8090;
-const cors = {
-  origin: (origin, callback) => {
-    callback(null, origin);
-  },
-  methods: ['GET', 'POST'],
-  credentials: true
+const HOST = "127.0.0.1";
+const MAX_HTTP_BUFFER_SIZE = 16 * 1024;
+const INVALID_REQUEST_EVENT = "invalid_request.response";
+const MAX_CONNECTIONS = 50;
+const CORS_METHODS = ['GET', 'POST'];
+
+const allowedOriginsByRequest = new WeakMap<http.IncomingMessage, string[]>();
+
+function allowedOriginsFor(req: http.IncomingMessage): string[] {
+  let allowedOrigins = allowedOriginsByRequest.get(req);
+  if (allowedOrigins === undefined) {
+    allowedOrigins = readAllowedOrigins();
+    allowedOriginsByRequest.set(req, allowedOrigins);
+  }
+  return allowedOrigins;
+}
+
+function cors(
+  req: http.IncomingMessage,
+  callback: (err: Error | null, options: { origin: boolean; methods: string[] }) => void
+): void {
+  const { origin } = req.headers;
+  callback(null, {
+    origin: origin !== undefined && isAllowedOrigin(origin, allowedOriginsFor(req)),
+    methods: CORS_METHODS
+  });
+}
+
+function allowRequest(
+  req: http.IncomingMessage,
+  callback: (err: string | null | undefined, success: boolean) => void
+): void {
+  const { host, origin } = req.headers;
+
+  if (!isAllowedHost(host)) {
+    logger.warn(`Conexión rechazada por Host no permitido. Origin: ${origin}, Host: ${host}`);
+    callback("Host no permitido", false);
+    return;
+  }
+
+  if (!isAllowedOrigin(origin, allowedOriginsFor(req))) {
+    logger.warn(`Conexión rechazada por Origin no permitido. Origin: ${origin}, Host: ${host}`);
+    callback("Origin no permitido", false);
+    return;
+  }
+
+  callback(null, true);
+}
+
+type CommandHandler = (handler: PosHandler, eventName: string, params: Record<string, unknown>) => void;
+
+const COMMANDS: Record<Command, CommandHandler> = {
+  openPort: (h, e, p) => h.openPort(p.port as string, p.baudrate as number | undefined, e),
+  closePort: (h, e) => h.closePort(e),
+  getPortStatus: (h, e) => h.getPortStatus(e),
+  listPorts: (h, e) => h.listPorts(e),
+  autoconnect: (h, e, p) => h.autoConnect(p.baudrate as number | undefined, e),
+  poll: (h, e) => h.poll(e),
+  loadKeys: (h, e) => h.loadKeys(e),
+  closeDay: (h, e) => h.closeDay(e),
+  getTotals: (h, e) => h.getTotals(e),
+  getLastSale: (h, e) => h.getLastSale(e),
+  salesDetail: (h, e, p) => h.salesDetail(p.printOnPos as boolean, e),
+  refund: (h, e, p) => h.refund(p.operationId as string, e),
+  changeToNormalMode: (h, e) => h.changeToNormalMode(e),
+  sale: (h, e, p) => h.sale(p.amount as number, p.ticket as string, e),
+  multicodeSale: (h, e, p) =>
+    h.multicodeSale(p.amount as number, p.ticket as string, p.commerceCode as string, e)
 };
 
 export default class PosServer {
   io: socketIo.Server;
-  posHandler: PosHandler;
   constructor() {
-    this.io = new socketIo.Server(PORT, { cors, allowEIO3: true });
-    this.posHandler = new PosHandler(this.io, pos);
+    const httpServer = http.createServer();
+    httpServer.maxConnections = MAX_CONNECTIONS;
+
+    this.io = new socketIo.Server(httpServer, {
+      cors,
+      allowRequest,
+      maxHttpBufferSize: MAX_HTTP_BUFFER_SIZE
+    });
+
+    httpServer.listen(PORT, HOST);
   }
   start(): void {
     let clientsCount = 0;
@@ -39,89 +113,54 @@ export default class PosServer {
       }
     }
 
+    pos.on("port_opened", (port) => {
+      this.io.emit("event.port_opened", port);
+      updatePosConnectionStatus(true);
+    });
+
+    pos.on("port_closed", () => {
+      this.io.emit("event.port_closed");
+      updatePosConnectionStatus(false);
+    });
+
     this.io.on("connection", (socket) => {
       updateClientCount(clientsCount + 1);
-
-      pos.on("port_opened", (port) => {
-        this.io.emit("event.port_opened", port);
-        updatePosConnectionStatus(true);
-      });
-
-      pos.on("port_closed", () => {
-        this.io.emit("event.port_closed");
-        updatePosConnectionStatus(false);
-      });
+      const posHandler = new PosHandler(socket, pos);
 
       socket.on("disconnect", () => {
         updateClientCount(clientsCount - 1);
       });
 
       socket.on("getVersion", () => {
-        this.io.emit("getVersion.response", version);
+        socket.emit("getVersion.response", version);
       });
 
-      socket.on("openPort", ({ port, baudrate, eventName }) => {
-        this.posHandler.openPort(port, baudrate, eventName);
-      });
+      for (const [command, run] of Object.entries(COMMANDS)) {
+        socket.on(command, (payload) => {
+          const eventName = validateEventName(payload);
 
-      socket.on("closePort", ({ eventName }) => {
-        this.posHandler.closePort(eventName);
-      });
+          if (eventName.valid === false) {
+            logger.warn(`Solicitud ${command} rechazada: ${eventName.message}`);
+            socket.emit(INVALID_REQUEST_EVENT, { success: false, message: eventName.message, command });
+            return;
+          }
 
-      socket.on("getPortStatus", ({ eventName }) => {
-        this.posHandler.getPortStatus(eventName);
-      });
+          const params = validateParams(command as Command, payload);
 
-      socket.on("listPorts", ({ eventName }) => {
-        this.posHandler.listPorts(eventName);
-      });
-
-      socket.on("autoconnect", ({ baudrate, eventName }) => {
-        this.posHandler.autoConnect(baudrate, eventName);
-      });
-
-      socket.on("poll", ({ eventName }) => {
-        this.posHandler.poll(eventName);
-      });
-
-      socket.on("loadKeys", ({ eventName }) => {
-        this.posHandler.loadKeys(eventName);
-      });
-
-      socket.on("closeDay", ({ eventName }) => {
-        this.posHandler.closeDay(eventName);
-      });
-
-      socket.on("getTotals", ({ eventName }) => {
-        this.posHandler.getTotals(eventName);
-      });
-
-      socket.on("getLastSale", ({ eventName }) => {
-        this.posHandler.getLastSale(eventName);
-      });
-
-      socket.on("salesDetail", ({ printOnPos, eventName }) => {
-        this.posHandler.salesDetail(printOnPos, eventName);
-      });
-
-      socket.on("refund", ({ operationId, eventName }) => {
-        this.posHandler.refund(operationId, eventName);
-      });
-
-      socket.on("changeToNormalMode", ({ eventName }) => {
-        this.posHandler.changeToNormalMode(eventName);
-      });
-
-      socket.on("sale", ({ amount, ticket, eventName }) => {
-        this.posHandler.sale(amount, ticket, eventName);
-      });
-
-      socket.on(
-        "multicodeSale",
-        ({ amount, ticket, commerceCode = "0", eventName }) => {
-          this.posHandler.multicodeSale(amount, ticket, commerceCode, eventName);
-        }
-      );
+          if (params.valid === false) {
+            logger.warn(`Solicitud ${command} rechazada: ${params.message}`);
+            socket.emit(eventName.value, { success: false, message: params.message });
+            return;
+          }
+          
+          try {
+            run(posHandler, eventName.value, params.value);
+          } catch (e) {
+            logger.error(`Error procesando ${command}: ${e}`);
+            socket.emit(eventName.value, { success: false, message: String(e) });
+          }
+        });
+      }
     });
   }
 }

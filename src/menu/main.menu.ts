@@ -1,5 +1,6 @@
 import { Menu, shell, app, MenuItemConstructorOptions } from "electron";
-import { logDirectory } from "../logger/logger";
+import logger, { logDirectory } from "../logger/logger";
+import { configFilePath, ensureConfigFile } from "../config/agent.config";
 import {
   isAutoLaunchEnabled,
   toggleAutoLaunch,
@@ -40,6 +41,24 @@ const openLogOption: MenuItemConstructorOptions = {
   click: openLogFolder
 };
 
+const openAllowedOriginsConfig = async (): Promise<void> => {
+  try {
+    ensureConfigFile();
+  } catch (error) {
+    logger.error(`No se pudo crear ${configFilePath}: ${error}`);
+    return;
+  }
+  const errorMessage = await shell.openPath(configFilePath);
+  if (errorMessage) {
+    logger.error(`No se pudo abrir ${configFilePath}: ${errorMessage}`);
+  }
+};
+
+const allowedOriginsOption: MenuItemConstructorOptions = {
+  label: "Configurar orígenes permitidos",
+  click: openAllowedOriginsConfig
+};
+
 const exitOption: MenuItemConstructorOptions = {
   label: "Salir",
   accelerator: "CmdOrCtrl+Q",
@@ -48,7 +67,7 @@ const exitOption: MenuItemConstructorOptions = {
 
 const createMenu = async function(): Promise<MenuItemConstructorOptions[]> {
   const menu = [];
-  const fileSubMenu = [openLogOption];
+  const fileSubMenu = [openLogOption, allowedOriginsOption];
 
   if (isMacOs) {
     menu.push(macOsMenu);
