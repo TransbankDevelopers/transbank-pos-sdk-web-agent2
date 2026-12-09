@@ -6,6 +6,27 @@ Este proyecto es parte del SDK Web para POS Integrado. El agente web es una apli
 
 Es la parte servidor del SDK, tiene una interfaz que permite operar con el POS Integrado. Este agente debe ser instalado en cada caja del comercio que utilice un POS Integrado. El agente abre una conexión mediante el puerto 8090 (**este puerto no se puede cambiar**).
 
+### Orígenes permitidos
+
+El agente solo acepta conexiones desde el mismo equipo (`127.0.0.1:8090` o `localhost:8090`). Los clientes remotos no están soportados.
+
+Las conexiones que vienen de un navegador solo se aceptan si su origen está en la lista de orígenes permitidos. Por defecto la lista está vacía y se rechaza toda conexión desde un navegador. Para configurarla:
+
+1. En el menú **Archivo**, selecciona **Configurar orígenes permitidos**. Se crea (si no existe) y se abre el archivo `config.json`.
+2. Agrega el origen de tu software de caja, con protocolo, dominio y puerto si corresponde:
+
+```json
+{
+  "allowedOrigins": ["https://caja.comercio.cl", "http://localhost:3000"]
+}
+```
+
+3. Guarda el archivo. El cambio se aplica en la siguiente conexión, sin reiniciar el agente.
+
+Las conexiones rechazadas quedan en el log (menú **Archivo** > **Abrir Carpeta de Logs**) con el `Origin` que se debe agregar a la lista.
+
+Al conectar desde el SDK Web, usa `http://localhost:8090` o `http://127.0.0.1:8090`.
+
 ## Cliente SDK Web
 
 Es un SDK que permite la comunicación con el agente, es el encargado de mandar las instrucciones que serán procesadas por el agente web. Este SDK debe ser utilizado en el software de caja o cualquier aplicación web que pueda utilizar Javascript. Puedes encontrar más detalles en su respectivo repositorio https://github.com/TransbankDevelopers/transbank-pos-sdk-web-js
