@@ -1,12 +1,12 @@
 const controlStatements = new Set([
-  'IfStatement',
-  'ForStatement',
-  'ForInStatement',
-  'ForOfStatement',
-  'WhileStatement',
-  'DoWhileStatement',
-  'SwitchStatement',
-  'TryStatement',
+  "IfStatement",
+  "ForStatement",
+  "ForInStatement",
+  "ForOfStatement",
+  "WhileStatement",
+  "DoWhileStatement",
+  "SwitchStatement",
+  "TryStatement"
 ]);
 
 function isMultilineControl(statement) {
@@ -15,8 +15,8 @@ function isMultilineControl(statement) {
 
 function getDeclaration(statement) {
   if (
-    statement.type === 'ExportNamedDeclaration' ||
-    statement.type === 'ExportDefaultDeclaration'
+    statement.type === "ExportNamedDeclaration" ||
+    statement.type === "ExportDefaultDeclaration"
   ) {
     return statement.declaration;
   }
@@ -25,35 +25,35 @@ function getDeclaration(statement) {
 }
 
 const multilineDeclarationTypes = new Set([
-  'ClassDeclaration',
-  'TSInterfaceDeclaration',
-  'TSEnumDeclaration',
-  'TSTypeAliasDeclaration',
-  'TSModuleDeclaration',
+  "ClassDeclaration",
+  "TSInterfaceDeclaration",
+  "TSEnumDeclaration",
+  "TSTypeAliasDeclaration",
+  "TSModuleDeclaration"
 ]);
 
 function containsMultilineFunction(node) {
-  if (!node || typeof node !== 'object') return false;
+  if (!node || typeof node !== "object") return false;
 
   if (
-    ['ArrowFunctionExpression', 'FunctionExpression'].includes(node.type) &&
+    ["ArrowFunctionExpression", "FunctionExpression"].includes(node.type) &&
     node.loc.start.line < node.loc.end.line
   ) {
     return true;
   }
 
   for (const [key, value] of Object.entries(node)) {
-    if (['parent', 'loc', 'range', 'tokens', 'comments'].includes(key)) continue;
+    if (["parent", "loc", "range", "tokens", "comments"].includes(key)) continue;
 
     if (Array.isArray(value)) {
       if (
         value.some(
-          (child) => child && typeof child.type === 'string' && containsMultilineFunction(child)
+          (child) => child && typeof child.type === "string" && containsMultilineFunction(child)
         )
       ) {
         return true;
       }
-    } else if (value && typeof value.type === 'string' && containsMultilineFunction(value)) {
+    } else if (value && typeof value.type === "string" && containsMultilineFunction(value)) {
       return true;
     }
   }
@@ -66,7 +66,7 @@ function isMultilineFunctionStatement(statement) {
 
   if (!declaration) return false;
 
-  if (declaration.type === 'FunctionDeclaration') {
+  if (declaration.type === "FunctionDeclaration") {
     return Boolean(declaration.body) && declaration.loc.start.line < declaration.loc.end.line;
   }
 
@@ -81,7 +81,7 @@ function isMultilineBlock(statement) {
   return isMultilineControl(statement) || isMultilineFunctionStatement(statement);
 }
 
-const functionTypes = new Set(['FunctionDeclaration', 'TSDeclareFunction']);
+const functionTypes = new Set(["FunctionDeclaration", "TSDeclareFunction"]);
 
 function isOverloadImplementationPair(previous, current) {
   const previousDeclaration = getDeclaration(previous);
@@ -102,22 +102,22 @@ function requiresSeparation(previous, current) {
   if (isOverloadImplementationPair(previous, current)) return false;
 
   return (
-    isMultilineBlock(previous) || isMultilineBlock(current) || current.type === 'ReturnStatement'
+    isMultilineBlock(previous) || isMultilineBlock(current) || current.type === "ReturnStatement"
   );
 }
 
 const rule = {
   meta: {
-    type: 'layout',
+    type: "layout",
     docs: {
-      description: 'Require blank lines around multiline blocks and before returns',
+      description: "Require blank lines around multiline blocks and before returns"
     },
-    fixable: 'whitespace',
+    fixable: "whitespace",
     schema: [],
     messages: {
-      missingBlankLine: 'Agrega una línea en blanco antes de este statement.',
-      excessBlankLines: 'Deja una sola línea en blanco entre estos bloques.',
-    },
+      missingBlankLine: "Agrega una línea en blanco antes de este statement.",
+      excessBlankLines: "Deja una sola línea en blanco entre estos bloques."
+    }
   },
   create(context) {
     const sourceCode = context.sourceCode;
@@ -156,12 +156,12 @@ const rule = {
     }
 
     function countBlankLines(fromLine, toLine) {
-      return sourceCode.lines.slice(fromLine, toLine - 1).filter((line) => line.trim() === '')
+      return sourceCode.lines.slice(fromLine, toLine - 1).filter((line) => line.trim() === "")
         .length;
     }
 
     function getIndentation(line) {
-      return sourceCode.lines[line - 1].match(/^\s*/)?.[0] ?? '';
+      return sourceCode.lines[line - 1].match(/^\s*/)?.[0] ?? "";
     }
 
     function buildCommentFixes(fixer, previous, current, leadingComments) {
@@ -218,8 +218,8 @@ const rule = {
 
       context.report({
         node: current,
-        messageId: 'missingBlankLine',
-        fix: (fixer) => buildCommentFixes(fixer, previous, current, leadingComments),
+        messageId: "missingBlankLine",
+        fix: (fixer) => buildCommentFixes(fixer, previous, current, leadingComments)
       });
     }
 
@@ -227,7 +227,7 @@ const rule = {
       const blankLineNumbers = [];
 
       for (let line = previous.loc.end.line + 1; line < current.loc.start.line; line += 1) {
-        if (sourceCode.lines[line - 1].trim() === '') blankLineNumbers.push(line);
+        if (sourceCode.lines[line - 1].trim() === "") blankLineNumbers.push(line);
       }
 
       return blankLineNumbers.slice(1).map((line) => {
@@ -241,17 +241,16 @@ const rule = {
     function buildMissingBlankLineFix(fixer, current) {
       const lineStart = sourceCode.getIndexFromLoc({
         line: current.loc.start.line,
-        column: 0,
+        column: 0
       });
 
-      return fixer.insertTextBeforeRange([lineStart, lineStart], '\n');
+      return fixer.insertTextBeforeRange([lineStart, lineStart], "\n");
     }
 
     function checkBlankLines(previous, current) {
       const blankLineCount = countBlankLines(previous.loc.end.line, current.loc.start.line);
       const consecutiveMultilineBlocks = isMultilineBlock(previous) && isMultilineBlock(current);
-      const exactSpacingRequired =
-        consecutiveMultilineBlocks || current.type === 'ReturnStatement';
+      const exactSpacingRequired = consecutiveMultilineBlocks || current.type === "ReturnStatement";
 
       if (blankLineCount === 1 || (blankLineCount > 1 && !exactSpacingRequired)) return;
 
@@ -259,11 +258,11 @@ const rule = {
 
       context.report({
         node: current,
-        messageId: excess ? 'excessBlankLines' : 'missingBlankLine',
+        messageId: excess ? "excessBlankLines" : "missingBlankLine",
         fix: (fixer) =>
           excess
             ? buildExcessBlankLinesFix(fixer, previous, current)
-            : buildMissingBlankLineFix(fixer, current),
+            : buildMissingBlankLineFix(fixer, current)
       });
     }
 
@@ -299,9 +298,9 @@ const rule = {
       },
       TSModuleBlock(node) {
         checkStatements(node.body);
-      },
+      }
     };
-  },
+  }
 };
 
 module.exports = rule;

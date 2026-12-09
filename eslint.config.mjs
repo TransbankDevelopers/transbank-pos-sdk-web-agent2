@@ -8,7 +8,7 @@ import separatedBlockStatements from "./eslint-rules/separated-block-statements.
 
 export default [
   {
-    ignores: [".webpack/**", "out/**", "coverage/**", "node_modules/**", "**/*.js", "**/*.mjs", "**/*.cjs"]
+    ignores: [".webpack/**", "out/**", "coverage/**", "node_modules/**", "**/*.js", "**/*.mjs"]
   },
   js.configs.recommended,
   importPlugin.flatConfigs.recommended,
@@ -30,6 +30,14 @@ export default [
       "import/default": "off",
       "lines-between-class-members": ["error", "always", { exceptAfterSingleLine: true }],
       "import/no-unresolved": ["error", { ignore: ["^vitest/config$", "^@typescript-eslint/parser$"] }]
+    }
+  },
+  {
+    files: ["eslint-rules/**/*.cjs"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "commonjs",
+      globals: globals.node
     }
   },
   prettierRecommended,
