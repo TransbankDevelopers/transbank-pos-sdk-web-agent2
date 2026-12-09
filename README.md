@@ -29,7 +29,7 @@ Al conectar desde el SDK Web, usa `http://localhost:8090` o `http://127.0.0.1:80
 
 ### Máximo de conexiones
 
-Por defecto el agente acepta una sola conexión a la vez. Si otro cliente intenta conectarse mientras hay una conexión activa, la conexión se rechaza y el rechazo queda en el log. Al cerrarse una conexión, se puede abrir una nueva.
+Por defecto el agente acepta una sola conexión a la vez. Si otro cliente intenta conectarse mientras hay una conexión activa, la conexión se rechaza y el rechazo queda en el log. Al cerrarse una conexión, se puede abrir una nueva. El SDK Web reintenta la conexión rechazada según su configuración de reconexión, así que se conecta si el cupo se libera mientras reintenta.
 
 Si necesitas más conexiones simultáneas, agrega la clave `maxConnections` en el mismo `config.json` (menú **Archivo** > **Editar configuración**):
 

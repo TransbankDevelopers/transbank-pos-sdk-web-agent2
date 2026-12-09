@@ -363,6 +363,27 @@ describe("PosServer connection limit", () => {
     expect(await isAccepted()).toBe(true);
   });
 
+  it("rejects in the handshake so the client retries until a slot is free", async () => {
+    const first = await connected();
+    const retrying = connectClient(URL_127, {
+      transports: ["websocket"],
+      forceNew: true,
+      extraHeaders: { Origin: ALLOWED_ORIGIN },
+      reconnectionDelay: 50,
+      reconnectionDelayMax: 50
+    });
+
+    openSockets.push(retrying);
+    await nextEvent(retrying, "connect_error");
+    first.close();
+    expect(await nextEvent(retrying, "connect", 2000)).not.toBe("TIMEOUT");
+  });
+
+  it("accepts only one of two simultaneous connections by default", async () => {
+    const results = await Promise.all([connect(), connect()]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+  });
+
   it("counts only accepted connections in the main window", async () => {
     await connected();
     await connect();

@@ -13,6 +13,7 @@ const PORT = 8090;
 const HOST = "127.0.0.1";
 const MAX_HTTP_BUFFER_SIZE = 16 * 1024;
 const INVALID_REQUEST_EVENT = "invalid_request.response";
+const MAX_CONNECTIONS_MESSAGE = "Máximo de conexiones alcanzado";
 const CORS_METHODS = ["GET", "POST"];
 
 const configByRequest = new WeakMap<http.IncomingMessage, AgentConfig>();
@@ -43,27 +44,22 @@ function cors(
   });
 }
 
-function allowRequest(
-  req: http.IncomingMessage,
-  callback: (err: string | null | undefined, success: boolean) => void
-): void {
+function rejectionReason(req: http.IncomingMessage): string | null {
   const { host, origin } = req.headers;
 
   if (!isAllowedHost(host)) {
     logger.warn(`Conexión rechazada por Host no permitido. Origin: ${origin}, Host: ${host}`);
-    callback("Host no permitido", false);
 
-    return;
+    return "Host no permitido";
   }
 
   if (!isAllowedOrigin(origin, allowedOriginsFor(req))) {
     logger.warn(`Conexión rechazada por Origin no permitido. Origin: ${origin}, Host: ${host}`);
-    callback("Origin no permitido", false);
 
-    return;
+    return "Origin no permitido";
   }
 
-  callback(null, true);
+  return null;
 }
 
 type CommandHandler = (
@@ -100,7 +96,7 @@ export default class PosServer {
 
     this.io = new socketIo.Server(httpServer, {
       cors,
-      allowRequest,
+      allowRequest: (req, callback) => this.allowRequest(req, callback),
       maxHttpBufferSize: MAX_HTTP_BUFFER_SIZE
     });
     this.io.use((socket, next) => this.limitConnections(socket, next));
@@ -108,15 +104,33 @@ export default class PosServer {
     httpServer.listen(PORT, HOST);
   }
 
-  private limitConnections(socket: socketIo.Socket, next: (err?: Error) => void): void {
-    const { maxConnections } = configFor(socket.request);
+  private allowRequest(
+    req: http.IncomingMessage,
+    callback: (err: string | null | undefined, success: boolean) => void
+  ): void {
+    const reason = rejectionReason(req) ?? (this.isFull(req) ? MAX_CONNECTIONS_MESSAGE : null);
 
-    if (this.activeConnections >= maxConnections) {
-      const { origin, host } = socket.request.headers;
-      logger.warn(
-        `Conexión rechazada por máximo de conexiones alcanzado (${maxConnections}). Origin: ${origin}, Host: ${host}`
-      );
-      next(new Error("Máximo de conexiones alcanzado"));
+    callback(reason, reason === null);
+  }
+
+  private isFull(req: http.IncomingMessage): boolean {
+    const { maxConnections } = configFor(req);
+
+    if (this.activeConnections < maxConnections) {
+      return false;
+    }
+
+    const { origin, host } = req.headers;
+    logger.warn(
+      `Conexión rechazada por máximo de conexiones alcanzado (${maxConnections}). Origin: ${origin}, Host: ${host}`
+    );
+
+    return true;
+  }
+
+  private limitConnections(socket: socketIo.Socket, next: (err?: Error) => void): void {
+    if (this.isFull(socket.request)) {
+      next(new Error(MAX_CONNECTIONS_MESSAGE));
 
       return;
     }
