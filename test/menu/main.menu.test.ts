@@ -21,7 +21,7 @@ vi.mock("../../src/auto-launch/auto.launch", () => ({
 
 import { setAppMenu } from "../../src/menu/main.menu";
 
-function findItem(items: MenuItemConstructorOptions[], label: string): MenuItemConstructorOptions | undefined {
+const findItem = (items: MenuItemConstructorOptions[], label: string): MenuItemConstructorOptions | undefined => {
   for (const item of items) {
     if (item.label === label) {
       return item;
@@ -34,15 +34,15 @@ function findItem(items: MenuItemConstructorOptions[], label: string): MenuItemC
     }
   }
   return undefined;
-}
+};
 
-async function clickMenuItem(label: string): Promise<void> {
+const clickMenuItem = async (label: string): Promise<void> => {
   await setAppMenu();
   const template = electron.Menu.setApplicationMenu.mock.calls.at(-1)[0];
   const item = findItem(template, label);
   expect(item).toBeDefined();
   await (item.click as unknown as () => Promise<void>)();
-}
+};
 
 describe("main menu", () => {
   beforeEach(() => {
