@@ -1,32 +1,30 @@
-import { Server as SocketIOServer } from "socket.io";
+import { Socket } from "socket.io";
 
 export default class PosHandler {
   pos;
-  io: SocketIOServer;
 
-  constructor(private socket: SocketIOServer, posIntegrado) {
+  constructor(private socket: Socket, posIntegrado) {
     this.pos = posIntegrado;
-    this.io = socket;
   }
 
   openPort(port: string, baudrate: number, eventName: string): void {
     this.pos
       .connect(port, baudrate)
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
   closePort(eventName: string): void {
     this.pos
       .disconnect()
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
@@ -35,17 +33,17 @@ export default class PosHandler {
       connected: this.pos.connected,
       activePort: this.pos.getConnectedPort()
     };
-    this.io.emit(eventName, { success: true, response });
+    this.socket.emit(eventName, { success: true, response });
   }
 
   listPorts(eventName: string): void {
     this.pos
       .listPorts()
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
@@ -53,10 +51,10 @@ export default class PosHandler {
     this.pos
       .autoconnect(baudrate)
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
@@ -64,10 +62,10 @@ export default class PosHandler {
     this.pos
       .poll()
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
@@ -75,10 +73,10 @@ export default class PosHandler {
     this.pos
       .loadKeys()
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
@@ -86,10 +84,10 @@ export default class PosHandler {
     this.pos
       .closeDay()
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
@@ -97,10 +95,10 @@ export default class PosHandler {
     this.pos
       .getTotals()
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
@@ -108,10 +106,10 @@ export default class PosHandler {
     this.pos
       .getLastSale()
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
@@ -119,10 +117,10 @@ export default class PosHandler {
     this.pos
       .salesDetail(printOnPos)
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
@@ -130,10 +128,10 @@ export default class PosHandler {
     this.pos
       .refund(operationId)
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
@@ -141,23 +139,23 @@ export default class PosHandler {
     this.pos
       .changeToNormalMode()
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
   sale(amount: number, ticket: string, eventName: string): void {
     this.pos
       .sale(amount, ticket, true, (data) => {
-        this.io.emit("sale_status.response", data);
+        this.socket.emit("sale_status.response", data);
       })
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 
@@ -169,13 +167,13 @@ export default class PosHandler {
   ): void {
     this.pos
       .multicodeSale(amount, ticket, commerceCode, true, (data) => {
-        this.io.emit("multicodeSale_status.response", data);
+        this.socket.emit("multicodeSale_status.response", data);
       })
       .then((response) => {
-        this.io.emit(eventName, { success: true, response });
+        this.socket.emit(eventName, { success: true, response });
       })
       .catch((e) => {
-        this.io.emit(eventName, { success: false, message: e.toString() });
+        this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
 }
