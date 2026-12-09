@@ -9,7 +9,7 @@ export default class PosHandler {
     this.pos = posIntegrado;
   }
 
-  openPort(port: string, baudrate: number, eventName: string): void {
+  openPort(port: string, baudrate: number | undefined, eventName: string): void {
     this.pos
       .connect(port, baudrate)
       .then((response) => {
@@ -49,7 +49,7 @@ export default class PosHandler {
       });
   }
 
-  autoConnect(baudrate: number, eventName: string): void {
+  autoConnect(baudrate: number | undefined, eventName: string): void {
     this.pos
       .autoconnect(baudrate)
       .then((response) => {

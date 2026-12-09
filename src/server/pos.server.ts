@@ -63,11 +63,11 @@ function allowRequest(
 type CommandHandler = (handler: PosHandler, eventName: string, params: Record<string, unknown>) => void;
 
 const COMMANDS: Record<Command, CommandHandler> = {
-  openPort: (h, e, p) => h.openPort(p.port as string, p.baudrate as number, e),
+  openPort: (h, e, p) => h.openPort(p.port as string, p.baudrate as number | undefined, e),
   closePort: (h, e) => h.closePort(e),
   getPortStatus: (h, e) => h.getPortStatus(e),
   listPorts: (h, e) => h.listPorts(e),
-  autoconnect: (h, e, p) => h.autoConnect(p.baudrate as number, e),
+  autoconnect: (h, e, p) => h.autoConnect(p.baudrate as number | undefined, e),
   poll: (h, e) => h.poll(e),
   loadKeys: (h, e) => h.loadKeys(e),
   closeDay: (h, e) => h.closeDay(e),
