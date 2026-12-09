@@ -28,6 +28,7 @@ export default [
       ...tsPlugin.configs.recommended.rules,
       "@typescript-eslint/no-var-requires": "off",
       "import/default": "off",
+      "lines-between-class-members": ["error", "always", { exceptAfterSingleLine: true }],
       "import/no-unresolved": ["error", { ignore: ["^vitest/config$", "^@typescript-eslint/parser$"] }]
     }
   },

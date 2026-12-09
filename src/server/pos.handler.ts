@@ -19,6 +19,7 @@ export default class PosHandler {
         this.socket.emit(eventName, { success: false, message: e.toString() });
       });
   }
+
   closePort(eventName: string): void {
     this.pos
       .disconnect()

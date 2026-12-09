@@ -143,6 +143,7 @@ export default class PosServer {
 
     next();
   }
+
   start(): void {
     let clientsCount = 0;
 
