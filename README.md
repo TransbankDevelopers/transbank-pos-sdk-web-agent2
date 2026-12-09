@@ -12,7 +12,7 @@ El agente solo acepta conexiones desde el mismo equipo (`127.0.0.1:8090` o `loca
 
 Las conexiones que vienen de un navegador solo se aceptan si su origen está en la lista de orígenes permitidos. Por defecto la lista está vacía y se rechaza toda conexión desde un navegador. Para configurarla:
 
-1. En el menú **Archivo**, selecciona **Configurar orígenes permitidos**. Se crea (si no existe) y se abre el archivo `config.json`.
+1. En el menú **Archivo**, selecciona **Editar configuración**. Se crea (si no existe) y se abre el archivo `config.json`.
 2. Agrega el origen de tu software de caja, con protocolo, dominio y puerto si corresponde:
 
 ```json
@@ -26,6 +26,21 @@ Las conexiones que vienen de un navegador solo se aceptan si su origen está en 
 Las conexiones rechazadas quedan en el log (menú **Archivo** > **Abrir Carpeta de Logs**) con el `Origin` que se debe agregar a la lista.
 
 Al conectar desde el SDK Web, usa `http://localhost:8090` o `http://127.0.0.1:8090`.
+
+### Máximo de conexiones
+
+Por defecto el agente acepta una sola conexión a la vez. Si otro cliente intenta conectarse mientras hay una conexión activa, la conexión se rechaza y el rechazo queda en el log. Al cerrarse una conexión, se puede abrir una nueva.
+
+Si necesitas más conexiones simultáneas, agrega la clave `maxConnections` en el mismo `config.json` (menú **Archivo** > **Editar configuración**):
+
+```json
+{
+  "allowedOrigins": ["https://caja.comercio.cl"],
+  "maxConnections": 2
+}
+```
+
+El valor debe ser un entero mayor o igual a 1. Si el valor no es válido, el agente usa 1 y deja un warning en el log. El cambio se aplica en la siguiente conexión, sin reiniciar el agente. Bajar el máximo no cierra las conexiones que ya están activas.
 
 ## Cliente SDK Web
 
