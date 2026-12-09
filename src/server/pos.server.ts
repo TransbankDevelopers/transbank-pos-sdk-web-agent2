@@ -5,23 +5,46 @@ import WindowsManager from "../windows.manager";
 import { version } from '../../package.json';
 import PosHandler from "./pos.handler";
 import pos from "../pos";
+import logger from "../logger/logger";
+import { readAllowedOrigins } from "../config/agent.config";
+import { isAllowedHost, isAllowedOrigin } from "./origin.policy";
 
 const PORT = 8090;
 const HOST = "127.0.0.1";
 const cors = {
-  origin: (origin, callback) => {
-    callback(null, origin);
+  origin: (origin: string | undefined, callback) => {
+    callback(null, origin !== undefined && isAllowedOrigin(origin, readAllowedOrigins()));
   },
-  methods: ['GET', 'POST'],
-  credentials: true
+  methods: ['GET', 'POST']
 };
+
+function allowRequest(
+  req: http.IncomingMessage,
+  callback: (err: string | null | undefined, success: boolean) => void
+): void {
+  const { host, origin } = req.headers;
+
+  if (!isAllowedHost(host)) {
+    logger.warn(`Conexión rechazada por Host no permitido. Origin: ${origin}, Host: ${host}`);
+    callback("Host no permitido", false);
+    return;
+  }
+
+  if (!isAllowedOrigin(origin, readAllowedOrigins())) {
+    logger.warn(`Conexión rechazada por Origin no permitido. Origin: ${origin}, Host: ${host}`);
+    callback("Origin no permitido", false);
+    return;
+  }
+
+  callback(null, true);
+}
 
 export default class PosServer {
   io: socketIo.Server;
   constructor() {
     const httpServer = http.createServer();
 
-    this.io = new socketIo.Server(httpServer, { cors, allowEIO3: true });
+    this.io = new socketIo.Server(httpServer, { cors, allowRequest, allowEIO3: true });
 
     httpServer.listen(PORT, HOST);
   }
