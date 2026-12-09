@@ -2,8 +2,10 @@ import { Socket } from "socket.io";
 
 export default class PosHandler {
   pos;
+  private readonly socket: Socket;
 
-  constructor(private socket: Socket, posIntegrado) {
+  constructor(socket: Socket, posIntegrado) {
+    this.socket = socket;
     this.pos = posIntegrado;
   }
 

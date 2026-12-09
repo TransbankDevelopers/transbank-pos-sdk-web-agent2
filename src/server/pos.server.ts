@@ -60,24 +60,24 @@ function allowRequest(
   callback(null, true);
 }
 
-type CommandHandler = (handler: PosHandler, params: Record<string, unknown>, eventName: string) => void;
+type CommandHandler = (handler: PosHandler, eventName: string, params: Record<string, unknown>) => void;
 
 const COMMANDS: Record<Command, CommandHandler> = {
-  openPort: (h, p, e) => h.openPort(p.port as string, p.baudrate as number, e),
-  closePort: (h, _p, e) => h.closePort(e),
-  getPortStatus: (h, _p, e) => h.getPortStatus(e),
-  listPorts: (h, _p, e) => h.listPorts(e),
-  autoconnect: (h, p, e) => h.autoConnect(p.baudrate as number, e),
-  poll: (h, _p, e) => h.poll(e),
-  loadKeys: (h, _p, e) => h.loadKeys(e),
-  closeDay: (h, _p, e) => h.closeDay(e),
-  getTotals: (h, _p, e) => h.getTotals(e),
-  getLastSale: (h, _p, e) => h.getLastSale(e),
-  salesDetail: (h, p, e) => h.salesDetail(p.printOnPos as boolean, e),
-  refund: (h, p, e) => h.refund(p.operationId as string, e),
-  changeToNormalMode: (h, _p, e) => h.changeToNormalMode(e),
-  sale: (h, p, e) => h.sale(p.amount as number, p.ticket as string, e),
-  multicodeSale: (h, p, e) =>
+  openPort: (h, e, p) => h.openPort(p.port as string, p.baudrate as number, e),
+  closePort: (h, e) => h.closePort(e),
+  getPortStatus: (h, e) => h.getPortStatus(e),
+  listPorts: (h, e) => h.listPorts(e),
+  autoconnect: (h, e, p) => h.autoConnect(p.baudrate as number, e),
+  poll: (h, e) => h.poll(e),
+  loadKeys: (h, e) => h.loadKeys(e),
+  closeDay: (h, e) => h.closeDay(e),
+  getTotals: (h, e) => h.getTotals(e),
+  getLastSale: (h, e) => h.getLastSale(e),
+  salesDetail: (h, e, p) => h.salesDetail(p.printOnPos as boolean, e),
+  refund: (h, e, p) => h.refund(p.operationId as string, e),
+  changeToNormalMode: (h, e) => h.changeToNormalMode(e),
+  sale: (h, e, p) => h.sale(p.amount as number, p.ticket as string, e),
+  multicodeSale: (h, e, p) =>
     h.multicodeSale(p.amount as number, p.ticket as string, p.commerceCode as string, e)
 };
 
@@ -154,7 +154,7 @@ export default class PosServer {
           }
           
           try {
-            run(posHandler, params.value, eventName.value);
+            run(posHandler, eventName.value, params.value);
           } catch (e) {
             logger.error(`Error procesando ${command}: ${e}`);
             socket.emit(eventName.value, { success: false, message: String(e) });
