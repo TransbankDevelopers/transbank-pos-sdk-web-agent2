@@ -13,7 +13,11 @@ const cssRule = () =>
 
 describe("renderer webpack config", () => {
   it("extracts stylesheets to a file instead of injecting them at runtime", () => {
-    const loaders = (cssRule().use as RuleSetUseItem[]).map(loaderName);
+    const rule = cssRule();
+
+    expect(rule).toBeDefined();
+
+    const loaders = (rule.use as RuleSetUseItem[]).map(loaderName);
 
     expect(loaders).toEqual([MiniCssExtractPlugin.loader, "css-loader"]);
   });
